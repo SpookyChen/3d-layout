@@ -1,0 +1,454 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>櫃體 3D 配置瀏覽</title>
+  <style>
+    :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f6f8; color: #18202a; }
+    #scene { position: fixed; inset: 0; }
+    canvas { display: block; }
+    .panel { position: fixed; z-index: 2; top: 18px; left: 18px; width: min(330px, calc(100vw - 36px)); padding: 17px 18px 15px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
+    h1 { margin: 0 0 5px; font-size: 17px; }
+    .hint { margin: 0 0 13px; color: #647181; font-size: 12px; line-height: 1.6; }
+    .items { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; font-size: 12px; }
+    .items span:nth-child(2n) { color: #596575; font-variant-numeric: tabular-nums; }
+    .actions { display: flex; gap: 8px; margin-top: 14px; }
+    button { border: 1px solid #d6dce3; border-radius: 8px; background: #fff; color: #202a35; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
+    button:hover { background: #f0f3f6; }
+    .note { position: fixed; right: 18px; bottom: 14px; z-index: 2; padding: 7px 10px; border-radius: 8px; color: #536172; background: #ffffffd9; font-size: 11px; }
+    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } }
+  </style>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  </script>
+</head>
+<body>
+  <div id="scene"></div>
+  <aside class="panel">
+    <h1>房間櫃體 3D 配置</h1>
+    <p class="hint">依照平面圖的大致方位排列。拖曳旋轉、滾輪縮放；櫃體高度皆為 80 cm。</p>
+    <div class="items">
+      <span>櫃體 1</span><span>180 × 60 cm</span>
+      <span>櫃體 2</span><span>60 × 90 cm</span>
+      <span>櫃體 3</span><span>60 × 120 cm</span>
+      <span>櫃體 4</span><span>90 × 90 cm</span>
+      <span>櫃體 5</span><span>90 × 60 cm</span>
+      <span>櫃體 6</span><span>60 × 75 cm</span>
+      <span>櫃體 7</span><span>30 × 30 cm</span>
+      <span>冰淇淋機（櫃體 3南側）</span><span>30 × 80 × 80 cm</span>
+      <span>落杯機（上移後）</span><span>90 × 40 × 50 cm</span>
+      <span>製冰機（置於櫃體 6 上方）</span><span>60 × 55 × 88 cm</span>
+      <span>咖啡機（貼齊櫃體 4 南緣）</span><span>40 × 60 × 70 cm</span>
+      <span>封膜機（櫃體 4 上，咖啡機西側）</span><span>30 × 50 × 60 cm</span>
+      <span>杯蓋機（置於櫃體 3 上方）</span><span>45 × 65 × 80 cm</span>
+    </div>
+    <div class="actions">
+      <button id="reset">重設視角</button>
+      <button id="top">俯視配置</button>
+    </div>
+  </aside>
+  <div class="note">單位：公尺（尺寸標示為公分）</div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    const host = document.querySelector('#scene');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xf4f6f8);
+    const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
+    const initialCamera = new THREE.Vector3(8.0, 7.4, 9.3);
+    camera.position.copy(initialCamera);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    host.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(.6, 0.35, .5);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.07;
+    controls.minDistance = 3.5;
+    controls.maxDistance = 20;
+    controls.maxPolarAngle = Math.PI * 0.49;
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0xb3bbc5, 2.1));
+    const key = new THREE.DirectionalLight(0xffffff, 2.1);
+    key.position.set(-4, 9, 6);
+    key.castShadow = true;
+    key.shadow.mapSize.set(2048, 2048);
+    key.shadow.camera.left = -8; key.shadow.camera.right = 8;
+    key.shadow.camera.top = 8; key.shadow.camera.bottom = -8;
+    scene.add(key);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(6, 6),
+      new THREE.MeshStandardMaterial({ color: 0xe9edf1, roughness: 0.95 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.set(.6, -0.025, .5);
+    floor.receiveShadow = true;
+    scene.add(floor);
+    const grid = new THREE.GridHelper(6, 12, 0xc5cdd6, 0xd7dde4);
+    grid.position.set(.6, -0.018, .5);
+    scene.add(grid);
+
+    function addDirectionMark(label, x, z) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = 'rgba(255,255,255,0.88)';
+      ctx.strokeStyle = '#697786';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(128, 128, 112, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = '#1c2834';
+      ctx.font = 'bold 112px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, 128, 130);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const mark = new THREE.Mesh(
+        new THREE.PlaneGeometry(.48, .48),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      mark.rotation.x = -Math.PI / 2;
+      mark.position.set(x, -.012, z);
+      mark.renderOrder = 2;
+      scene.add(mark);
+    }
+    // Top view maps screen right to north (+X), and screen up to west (-Z).
+    addDirectionMark('北', 3.25, .5);
+    addDirectionMark('南', -2.05, .5);
+    addDirectionMark('西', .6, -2.15);
+    addDirectionMark('東', .6, 3.15);
+
+    // Footprints are in metres. x is left/right; z increases toward the front of the room.
+    // The arrangement follows the relative positions in the supplied plan.
+    const cabinets = [
+      { name: '櫃體 1', w: 1.8, d: .6, x: -.25, z: .3, rotation: -Math.PI / 2 },
+      { name: '櫃體 2', w: .6, d: .9, x: -.25, z: 1.65 },
+      { name: '櫃體 3', w: .6, d: 1.2, x: .65, z: -.3, rotation: -Math.PI / 2 },
+      { name: '櫃體 4', w: .9, d: .9, x: 1.65, z: .45 },
+      { name: '櫃體 5', w: .9, d: .6, x: 1.65, z: 1.2 },
+      { name: '櫃體 6', w: .6, d: .75, x: 1.575, z: 1.8, rotation: Math.PI / 2 },
+      { name: '櫃體 7', w: .3, d: .3, x: .65, z: .6 },
+    ];
+
+    function labelTexture(text, dims) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024; canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = '#111820';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 82px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.fillText(text, 512, 105, 970);
+      ctx.font = '48px Arial, sans-serif';
+      ctx.fillStyle = '#4b5663';
+      ctx.fillText(dims, 512, 220);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      return texture;
+    }
+
+    for (const item of cabinets) {
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(item.w, .8, item.d),
+        new THREE.MeshStandardMaterial({ color: 0xfdfdfd, roughness: .72, metalness: 0 })
+      );
+      body.position.y = .4;
+      body.castShadow = true; body.receiveShadow = true;
+      group.add(body);
+
+      const edge = new THREE.LineSegments(
+        new THREE.EdgesGeometry(body.geometry),
+        new THREE.LineBasicMaterial({ color: 0x111820, linewidth: 1.4 })
+      );
+      edge.position.copy(body.position);
+      group.add(edge);
+
+      const frontLabel = new THREE.Mesh(
+        new THREE.PlaneGeometry(item.w * .86, .34),
+        new THREE.MeshBasicMaterial({ map: labelTexture(item.name, `${Math.round(item.w * 100)} × ${Math.round(item.d * 100)} × 80 cm`), transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      frontLabel.position.set(0, .4, item.d / 2 + .003);
+      group.add(frontLabel);
+      group.position.set(item.x, 0, item.z);
+      group.rotation.y = item.rotation ?? 0;
+      group.visible = item.visible !== false;
+      scene.add(group);
+    }
+
+    // Ice-cream machine sits south of the cup-lid machine on cabinet 3.
+    // Center it in the remaining south section and align its west edge to cabinet 3.
+    const iceCreamMachine = new THREE.Group();
+    const machineBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.3, .8, .8),
+      new THREE.MeshStandardMaterial({ color: 0x83c5f4, roughness: .65 })
+    );
+    machineBody.position.y = .4;
+    machineBody.castShadow = true;
+    machineBody.receiveShadow = true;
+    iceCreamMachine.add(machineBody);
+    const machineEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(machineBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    machineEdges.position.copy(machineBody.position);
+    iceCreamMachine.add(machineEdges);
+
+    const machineLabelCanvas = document.createElement('canvas');
+    machineLabelCanvas.width = 1024;
+    machineLabelCanvas.height = 300;
+    const machineLabelContext = machineLabelCanvas.getContext('2d');
+    machineLabelContext.fillStyle = '#111820';
+    machineLabelContext.textAlign = 'center';
+    machineLabelContext.textBaseline = 'middle';
+    machineLabelContext.font = 'bold 72px "Noto Sans TC", "PingFang TC", sans-serif';
+    machineLabelContext.fillText('冰淇淋機', 512, 150, 1000);
+    const machineLabelTexture = new THREE.CanvasTexture(machineLabelCanvas);
+    machineLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const machineLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.28, .14),
+      new THREE.MeshBasicMaterial({ map: machineLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    machineLabel.position.set(0, .42, .403);
+    iceCreamMachine.add(machineLabel);
+    // Placed south of cabinet 3; west edge flush with cabinet 3, projects 0.2 m east.
+    iceCreamMachine.position.set(.375, .8, -.2);
+    scene.add(iceCreamMachine);
+
+    // Cup-drop machine sits on cabinet 5, with its front edge aligned to the
+    // cabinet 5 edge and its left edge aligned with cabinet 6.
+    const cupDropMachine = new THREE.Group();
+    const cupDropBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.9, .5, .4),
+      new THREE.MeshStandardMaterial({ color: 0xff9b82, roughness: .65 })
+    );
+    cupDropBody.position.y = .25;
+    cupDropBody.castShadow = true;
+    cupDropBody.receiveShadow = true;
+    cupDropMachine.add(cupDropBody);
+    const cupDropEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(cupDropBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    cupDropEdges.position.copy(cupDropBody.position);
+    cupDropMachine.add(cupDropEdges);
+
+    const cupDropLabelCanvas = document.createElement('canvas');
+    cupDropLabelCanvas.width = 1024;
+    cupDropLabelCanvas.height = 300;
+    const cupDropLabelContext = cupDropLabelCanvas.getContext('2d');
+    cupDropLabelContext.fillStyle = '#111820';
+    cupDropLabelContext.textAlign = 'center';
+    cupDropLabelContext.textBaseline = 'middle';
+    cupDropLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    cupDropLabelContext.fillText('落杯機', 512, 150, 1000);
+    const cupDropLabelTexture = new THREE.CanvasTexture(cupDropLabelCanvas);
+    cupDropLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const cupDropLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.84, .2),
+      new THREE.MeshBasicMaterial({ map: cupDropLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    cupDropLabel.position.set(0, .27, .203);
+    cupDropMachine.add(cupDropLabel);
+    cupDropMachine.position.set(1.65, .8, 1.15);
+    scene.add(cupDropMachine);
+
+    // Ice maker is centered on cabinet 6.
+    const iceMaker = new THREE.Group();
+    const iceMakerBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.6, .88, .55),
+      new THREE.MeshStandardMaterial({ color: 0x9bd5c0, roughness: .65 })
+    );
+    iceMakerBody.position.y = .44;
+    iceMakerBody.castShadow = true;
+    iceMakerBody.receiveShadow = true;
+    iceMaker.add(iceMakerBody);
+    const iceMakerEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(iceMakerBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    iceMakerEdges.position.copy(iceMakerBody.position);
+    iceMaker.add(iceMakerEdges);
+
+    const iceMakerLabelCanvas = document.createElement('canvas');
+    iceMakerLabelCanvas.width = 1024;
+    iceMakerLabelCanvas.height = 300;
+    const iceMakerLabelContext = iceMakerLabelCanvas.getContext('2d');
+    iceMakerLabelContext.fillStyle = '#111820';
+    iceMakerLabelContext.textAlign = 'center';
+    iceMakerLabelContext.textBaseline = 'middle';
+    iceMakerLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    iceMakerLabelContext.fillText('製冰機', 512, 150, 1000);
+    const iceMakerLabelTexture = new THREE.CanvasTexture(iceMakerLabelCanvas);
+    iceMakerLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const iceMakerLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.56, .2),
+      new THREE.MeshBasicMaterial({ map: iceMakerLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    iceMakerLabel.position.set(0, .45, .278);
+    iceMaker.add(iceMakerLabel);
+    iceMaker.position.set(1.575, .8, 1.8);
+    scene.add(iceMaker);
+
+    // Coffee machine is on cabinet 4: align its lower edge to cabinet 4's
+    // lower edge, then move it 5 cm upward (toward cabinet 1).
+    const coffeeMachine = new THREE.Group();
+    const coffeeBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.4, .7, .6),
+      new THREE.MeshStandardMaterial({ color: 0xb98561, roughness: .62 })
+    );
+    coffeeBody.position.y = .35;
+    coffeeBody.castShadow = true;
+    coffeeBody.receiveShadow = true;
+    coffeeMachine.add(coffeeBody);
+    const coffeeEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(coffeeBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    coffeeEdges.position.copy(coffeeBody.position);
+    coffeeMachine.add(coffeeEdges);
+
+    const coffeeLabelCanvas = document.createElement('canvas');
+    coffeeLabelCanvas.width = 1024;
+    coffeeLabelCanvas.height = 300;
+    const coffeeLabelContext = coffeeLabelCanvas.getContext('2d');
+    coffeeLabelContext.fillStyle = '#111820';
+    coffeeLabelContext.textAlign = 'center';
+    coffeeLabelContext.textBaseline = 'middle';
+    coffeeLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    coffeeLabelContext.fillText('咖啡機', 512, 150, 1000);
+    const coffeeLabelTexture = new THREE.CanvasTexture(coffeeLabelCanvas);
+    coffeeLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const coffeeLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.36, .2),
+      new THREE.MeshBasicMaterial({ map: coffeeLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    coffeeLabel.position.set(0, .37, .303);
+    coffeeMachine.add(coffeeLabel);
+    coffeeMachine.position.set(1.5, .8, .65);
+    coffeeMachine.rotation.y = Math.PI / 2;
+    scene.add(coffeeMachine);
+
+    // Sealing machine sits to the left of the coffee machine on cabinet 4.
+    const sealingMachine = new THREE.Group();
+    const sealingBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.3, .6, .5),
+      new THREE.MeshStandardMaterial({ color: 0xb8a1df, roughness: .62 })
+    );
+    sealingBody.position.y = .3;
+    sealingBody.castShadow = true;
+    sealingBody.receiveShadow = true;
+    sealingMachine.add(sealingBody);
+    const sealingEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(sealingBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    sealingEdges.position.copy(sealingBody.position);
+    sealingMachine.add(sealingEdges);
+
+    const sealingLabelCanvas = document.createElement('canvas');
+    sealingLabelCanvas.width = 1024;
+    sealingLabelCanvas.height = 300;
+    const sealingLabelContext = sealingLabelCanvas.getContext('2d');
+    sealingLabelContext.fillStyle = '#111820';
+    sealingLabelContext.textAlign = 'center';
+    sealingLabelContext.textBaseline = 'middle';
+    sealingLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    sealingLabelContext.fillText('封膜機', 512, 150, 1000);
+    const sealingLabelTexture = new THREE.CanvasTexture(sealingLabelCanvas);
+    sealingLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const sealingLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.27, .17),
+      new THREE.MeshBasicMaterial({ map: sealingLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    sealingLabel.position.set(0, .32, .253);
+    sealingMachine.add(sealingLabel);
+    sealingMachine.position.set(1.5, .8, .25);
+    sealingMachine.rotation.y = -Math.PI / 2;
+    scene.add(sealingMachine);
+
+    // Cup-lid machine sits on cabinet 3. Its 65 cm side runs left-to-right,
+    // flush with the cabinet's left edge and projecting 5 cm on the right.
+    // It is positioned 10 cm away from cabinet 2 along the room depth.
+    const cupLidMachine = new THREE.Group();
+    const cupLidBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.65, .8, .45),
+      new THREE.MeshStandardMaterial({ color: 0xf0c75e, roughness: .62 })
+    );
+    cupLidBody.position.y = .4;
+    cupLidBody.castShadow = true;
+    cupLidBody.receiveShadow = true;
+    cupLidMachine.add(cupLidBody);
+    const cupLidEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(cupLidBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    cupLidEdges.position.copy(cupLidBody.position);
+    cupLidMachine.add(cupLidEdges);
+
+    const cupLidLabelCanvas = document.createElement('canvas');
+    cupLidLabelCanvas.width = 1024;
+    cupLidLabelCanvas.height = 300;
+    const cupLidLabelContext = cupLidLabelCanvas.getContext('2d');
+    cupLidLabelContext.fillStyle = '#111820';
+    cupLidLabelContext.textAlign = 'center';
+    cupLidLabelContext.textBaseline = 'middle';
+    cupLidLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    cupLidLabelContext.fillText('杯蓋機', 512, 150, 1000);
+    const cupLidLabelTexture = new THREE.CanvasTexture(cupLidLabelCanvas);
+    cupLidLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const cupLidLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.6, .2),
+      new THREE.MeshBasicMaterial({ map: cupLidLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    cupLidLabel.position.set(0, .42, .228);
+    cupLidMachine.add(cupLidLabel);
+    cupLidMachine.position.set(.925, .8, -.275);
+    cupLidMachine.rotation.y = -Math.PI / 2;
+    scene.add(cupLidMachine);
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+
+    addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+    document.querySelector('#reset').addEventListener('click', () => {
+      camera.up.set(0, 1, 0);
+      camera.position.copy(initialCamera);
+      controls.target.set(.6, .35, .5);
+      controls.update();
+    });
+    document.querySelector('#top').addEventListener('click', () => {
+      camera.up.set(0, 0, -1);
+      camera.position.set(.6, 10, .51);
+      controls.target.set(.6, 0, .5);
+      controls.update();
+    });
+  </script>
+</body>
+</html>
