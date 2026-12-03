@@ -111,6 +111,27 @@ http://localhost:8000/comparison.html
 - 建議配置：`layout_proposal_C.json`（最新）——以「南面取杯」和手臂可達範圍為前提：杯架貼齊南緣放在南側櫃體 2 上（x −0.55～−0.40，箭頭朝北），手臂（櫃體 7）移到 `(0.20, 0.60)` 緊鄰取杯台，到杯架 0.60 m；其他設備在手臂西、北、東三側，正面全部朝向手臂，距離 0.55～0.65 m；櫃體 1 不放設備，放在北側空地 `(2.00, 0.30)` CW 90° 當備品櫃（不用 hidden，舊版頁面載入也不會重疊）。已通過重疊、牆內、走道、門開範圍檢查。`layout_proposal_A.json` 為早期版本，僅供參考。用「載入配置檔」套用。
 - 上面兩張表是**程式碼預設值**；瀏覽器內存的配置會覆蓋它們。要把某次編輯結果定為新預設，請把匯出的數值寫回 `cabinets` 陣列並更新表格。
 
+## 重新開啟時載入哪一份配置（`editable_copy.html`）
+
+是否讀寫 `cabinet_layout.json` 取決於開啟方式：
+
+| 開啟方式 | 讀 `cabinet_layout.json` | 寫回 `cabinet_layout.json` |
+| --- | --- | --- |
+| `python3 tools/serve.py` → `http://localhost:8000/editable_copy.html` | 會 | 會（每次移動／旋轉自動寫回） |
+| 一般 `python3 -m http.server` | 會 | 不會 |
+| 雙擊用 `file://` 開啟 | 不會（瀏覽器不准網頁讀本機檔） | 不會 |
+
+開啟頁面時依下列順序決定顯示哪一份：
+
+1. 讀取此瀏覽器的 `localStorage` 存檔，以及 `cabinet_layout.json`（僅限 http 開啟）。
+2. `savedAt` 不晚於 `DEFAULTS_SAVED_AT`（目前為 `solution3.json` 的 2026-12-03T08:45:37Z）的一律忽略。
+3. 剩下的兩份中，套用 `savedAt` 較新的一份。
+4. 都沒有時，顯示程式碼中的預設值（`cabinets` 陣列與各設備的 `position` / `rotation`，目前即 `solution3.json` 的內容）。
+
+因此目前 `cabinet_layout.json`（與 `solution3.json` 相同、`savedAt` 相同）開啟時會被忽略，畫面直接是程式碼預設值，兩者內容一樣。之後用 `tools/serve.py` 開啟並編輯，新配置寫入 `cabinet_layout.json`、時間較新，下次開啟就會載入它。要讓每次開啟都以 `cabinet_layout.json` 為準，請用 `tools/serve.py` 開啟。`localStorage` 依網址來源分開（`file://`、`http://localhost:8000`、不同瀏覽器各自一份）。
+
+要把某份配置設成新的預設值：把數值寫進程式碼預設值，並把 `DEFAULTS_SAVED_AT` 改成該檔的 `savedAt`（舊存檔才會被忽略），同時更新上方表格。
+
 ## 修改注意事項
 
 1. 一般配置修改只改 `editable_copy.html`；除非使用者要求，保留 `index.html` 作為基準版本。
