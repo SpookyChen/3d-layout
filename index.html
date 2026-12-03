@@ -12,6 +12,12 @@
     canvas { display: block; }
     .panel { position: fixed; z-index: 2; top: 18px; left: 18px; width: min(330px, calc(100vw - 36px)); padding: 17px 18px 15px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
     h1 { margin: 0 0 5px; font-size: 17px; }
+    .panel-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .panel-head h1 { margin: 0; }
+    .panel-body { margin-top: 5px; }
+    .panel-toggle { flex: 0 0 auto; width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; }
+    .panel.collapsed .panel-body { display: none; }
+    .panel.collapsed .actions { margin-top: 10px; }
     .hint { margin: 0 0 13px; color: #647181; font-size: 12px; line-height: 1.6; }
     .items { display: grid; grid-template-columns: 1fr auto; gap: 7px 12px; font-size: 12px; }
     .items span:nth-child(2n) { color: #596575; font-variant-numeric: tabular-nums; }
@@ -20,22 +26,32 @@
     button:hover { background: #f0f3f6; }
     .note { position: fixed; right: 18px; bottom: 14px; z-index: 2; padding: 7px 10px; border-radius: 8px; color: #536172; background: #ffffffd9; font-size: 11px; }
     .joint-panel { position: fixed; z-index: 2; top: 18px; right: 18px; width: min(300px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
-    .joint-panel h2 { margin: 0 0 10px; font-size: 14px; }
+    .joint-panel h2 { margin: 0; font-size: 14px; }
+    .joint-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+    .joint-panel.collapsed .joint-head { margin-bottom: 0; }
+    .joint-panel.collapsed .joint-body { display: none; }
     .joint { display: grid; grid-template-columns: 18px 1fr 56px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; }
     .joint .tag { font-weight: 700; }
     .joint input[type=range] { width: 100%; margin: 0; }
     .joint input[type=number] { width: 56px; padding: 3px 4px; border: 1px solid #d6dce3; border-radius: 6px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
     .joint .range { grid-column: 2 / 4; color: #8a95a3; font-size: 10px; }
-    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: 44px; right: 10px; padding: 10px 12px; } .joint-panel h2 { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
+    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: 44px; right: 10px; padding: 10px 12px; } .joint-head { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
   </style>
+  <!-- GP8 meshes as a classic script so the arm also loads when opened via file:// -->
+  <script src="meshes/gp8_meshes.js"></script>
+  <script src="meshes/gp8_reach.js"></script>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
   </script>
 </head>
 <body>
   <div id="scene"></div>
-  <aside class="panel">
-    <h1>房間櫃體 3D 配置</h1>
+  <aside class="panel collapsed">
+    <div class="panel-head">
+      <h1>房間櫃體 3D 配置</h1>
+      <button id="panel-toggle" class="panel-toggle" aria-expanded="false" aria-controls="panel-body" title="展開清單">+</button>
+    </div>
+    <div class="panel-body" id="panel-body">
     <p class="hint">依照平面圖的大致方位排列。拖曳旋轉、滾輪縮放；櫃體高度皆為 80 cm。</p>
     <div class="items">
       <span>櫃體 1</span><span>180 × 60 cm</span>
@@ -53,15 +69,22 @@
       <span>杯蓋機（置於櫃體 3 上方）</span><span>45 × 65 × 80 cm</span>
       <span>GP8 手臂（櫃體 7 上方，朝西）</span><span>臂展約 72.7 cm</span>
     </div>
+    </div>
     <div class="actions">
       <button id="reset">重設視角</button>
       <button id="top">俯視配置</button>
+      <button id="reach-toggle">隱藏可達範圍</button>
     </div>
   </aside>
-  <aside class="joint-panel">
-    <h2>GP8 各軸角度（°）</h2>
-    <div id="joint-list"></div>
-    <div class="actions"><button id="joint-zero">全部歸零</button></div>
+  <aside class="joint-panel collapsed">
+    <div class="joint-head">
+      <h2>GP8 各軸角度（°）</h2>
+      <button id="joint-toggle" class="panel-toggle" aria-expanded="false" aria-controls="joint-body" title="展開各軸面板">+</button>
+    </div>
+    <div class="joint-body" id="joint-body">
+      <div id="joint-list"></div>
+      <div class="actions"><button id="joint-zero">全部歸零</button></div>
+    </div>
   </aside>
   <div class="note">單位：公尺（尺寸標示為公分）</div>
 
@@ -469,9 +492,13 @@
     }
 
     async function loadQuantizedMesh(file) {
-      const res = await fetch('meshes/' + file);
-      if (!res.ok) throw new Error(file + ' ' + res.status);
-      const d = await res.json();
+      // Prefer the bundled meshes (works under file://); fall back to fetching the JSON.
+      let d = window.GP8_MESHES && window.GP8_MESHES[file];
+      if (!d) {
+        const res = await fetch('meshes/' + file);
+        if (!res.ok) throw new Error(file + ' ' + res.status);
+        d = await res.json();
+      }
       const raw = atob(d.q);
       const bytes = new Uint8Array(raw.length);
       for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
@@ -499,6 +526,52 @@
         robotFrames[i].add(mesh);
       });
     }).catch(err => console.error('GP8 mesh load failed:', err));
+
+    // GP8 P-point (wrist centre) reach envelope, generated by tools/gp8_reach.py from the
+    // official limits (S ±170°, L −65°~+145°, U −70°~+190°, max reach 727 mm).
+    // 3D shell: the |x| profile revolved about the S axis over its soft limits.
+    // Outline: the datasheet-style side view in the arm plane, following the S axis.
+    const reachGroup = new THREE.Group();
+    if (window.GP8_REACH) {
+      const R = window.GP8_REACH;
+      const deg = THREE.MathUtils.degToRad;
+      const radial = R.radial.map(([r, z]) => new THREE.Vector2(r, z));
+      // Lathe angle phi maps to robot S angle theta as phi = theta + 90° (robot +X = local +X).
+      const sLo = deg(R.s_limits[0]), sHi = deg(R.s_limits[1]);
+      const shellMat = new THREE.MeshBasicMaterial({ color: 0x4f9be8, transparent: true, opacity: .12, depthWrite: false, side: THREE.DoubleSide });
+      const shell = new THREE.Mesh(new THREE.LatheGeometry([...radial, radial[0]], 96, sLo + Math.PI / 2, sHi - sLo), shellMat);
+      reachGroup.add(shell);
+      const capShape = new THREE.Shape(radial);
+      for (const theta of [sLo, sHi]) {
+        const cap = new THREE.Mesh(new THREE.ShapeGeometry(capShape), shellMat);
+        cap.rotation.y = theta;
+        reachGroup.add(cap);
+      }
+      const ring = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(Array.from({ length: 129 }, (_, i) => {
+          const a = sLo + (sHi - sLo) * i / 128;
+          return new THREE.Vector3(Math.cos(a) * R.max_reach, .33, -Math.sin(a) * R.max_reach);
+        }).concat([new THREE.Vector3(0, .33, 0)])),
+        new THREE.LineBasicMaterial({ color: 0x2f6db5, transparent: true, opacity: .55 })
+      );
+      reachGroup.add(ring);
+      robotYaw.add(reachGroup);
+
+      // Side-view outline in the arm plane, attached to the S frame (origin 0.330 m above base).
+      const sideLine = new THREE.LineLoop(
+        new THREE.BufferGeometry().setFromPoints(R.side.map(([x, z]) => new THREE.Vector3(x, 0, z - .33))),
+        new THREE.LineBasicMaterial({ color: 0x1f5fa8 })
+      );
+      robotFrames[1].add(sideLine);
+      reachGroup.userData.sideLine = sideLine;
+    }
+    const reachToggle = document.querySelector('#reach-toggle');
+    reachToggle.addEventListener('click', () => {
+      const show = !reachGroup.visible;
+      reachGroup.visible = show;
+      if (reachGroup.userData.sideLine) reachGroup.userData.sideLine.visible = show;
+      reachToggle.textContent = show ? '隱藏可達範圍' : '顯示可達範圍';
+    });
 
     const robotLabelCanvas = document.createElement('canvas');
     robotLabelCanvas.width = 1024;
@@ -556,6 +629,17 @@
       camera.updateProjectionMatrix();
       renderer.setSize(innerWidth, innerHeight);
     });
+    // Panel collapse / expand. The info panel keeps its view buttons visible when collapsed.
+    function bindCollapse(buttonSel, panelSel, what) {
+      document.querySelector(buttonSel).addEventListener('click', e => {
+        const collapsed = document.querySelector(panelSel).classList.toggle('collapsed');
+        e.currentTarget.textContent = collapsed ? '+' : '−';
+        e.currentTarget.title = (collapsed ? '展開' : '收合') + what;
+        e.currentTarget.setAttribute('aria-expanded', String(!collapsed));
+      });
+    }
+    bindCollapse('#panel-toggle', '.panel', '清單');
+    bindCollapse('#joint-toggle', '.joint-panel', '各軸面板');
     document.querySelector('#reset').addEventListener('click', () => {
       camera.up.set(0, 1, 0);
       camera.position.copy(initialCamera);
