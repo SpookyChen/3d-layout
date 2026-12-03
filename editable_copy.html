@@ -35,7 +35,17 @@
     .joint input[type=range] { width: 100%; margin: 0; }
     .joint input[type=number] { width: 56px; padding: 3px 4px; border: 1px solid #d6dce3; border-radius: 6px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
     .joint .range { grid-column: 2 / 4; color: #8a95a3; font-size: 10px; }
-    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: 44px; right: 10px; padding: 10px 12px; } .joint-head { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
+    .edit-panel { position: fixed; z-index: 2; left: 18px; bottom: 14px; width: min(330px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); font-size: 12px; }
+    .edit-panel h2 { margin: 0; font-size: 14px; }
+    .edit-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .edit-sel { margin: 8px 0 0; color: #3b4654; line-height: 1.5; font-variant-numeric: tabular-nums; }
+    .edit-sel.warn { color: #b42318; }
+    .edit-panel .actions { flex-wrap: wrap; margin-top: 10px; }
+    .edit-panel button:disabled { opacity: .45; cursor: default; background: #fff; }
+    .edit-panel.collapsed .edit-body { display: none; }
+    .edit-status { margin: 8px 0 0; color: #647181; font-size: 11px; line-height: 1.5; }
+    .edit-hint { margin: 10px 0 0; color: #647181; font-size: 11px; line-height: 1.6; }
+    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: calc(var(--edit-h, 140px) + 18px); right: 10px; padding: 10px 12px; } .edit-panel { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 12px; } .note { display: none; } .joint-head { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
   </style>
   <!-- GP8 meshes as a classic script so the arm also loads when opened via file:// -->
   <script src="meshes/gp8_meshes.js"></script>
@@ -61,13 +71,14 @@
       <span>櫃體 5</span><span>90 × 60 cm</span>
       <span>櫃體 6</span><span>60 × 75 cm</span>
       <span>櫃體 7</span><span>30 × 30 cm</span>
-      <span>冰淇淋機（櫃體 3南側）</span><span>30 × 80 × 80 cm</span>
-      <span>落杯機（上移後）</span><span>90 × 40 × 50 cm</span>
-      <span>製冰機（櫃體 6 上，隨櫃體轉 90°）</span><span>60 × 55 × 88 cm</span>
-      <span>咖啡機（貼齊櫃體 4 南緣）</span><span>40 × 60 × 70 cm</span>
+      <span>冰淇淋機（櫃體 1 上）</span><span>30 × 80 × 80 cm</span>
+      <span>落杯機（櫃體 5 上）</span><span>90 × 40 × 50 cm</span>
+      <span>製冰機（櫃體 1 上，CW 90°）</span><span>60 × 55 × 88 cm</span>
+      <span>咖啡機（櫃體 4 上）</span><span>40 × 60 × 70 cm</span>
       <span>封膜機（櫃體 4 上，咖啡機西側）</span><span>30 × 50 × 60 cm</span>
-      <span>杯蓋機（置於櫃體 3 上方）</span><span>45 × 65 × 80 cm</span>
+      <span>杯蓋機（櫃體 3 上）</span><span>45 × 65 × 80 cm</span>
       <span>GP8 手臂（櫃體 7 上方，朝北）</span><span>臂展約 72.7 cm</span>
+      <span>矮牆（內尺寸，南牆東側開口 85 cm；橘色 1/4 圓為門開啟範圍，鉸鏈在東側、向內開；綠色虛線框為沿東牆 50 cm 走道）</span><span>南北 340 × 東西 295 × 高 20 cm</span>
     </div>
     </div>
     <div class="actions">
@@ -85,6 +96,27 @@
       <div id="joint-list"></div>
       <div class="actions"><button id="joint-zero">全部歸零</button></div>
     </div>
+  </aside>
+  <aside class="edit-panel collapsed">
+    <div class="edit-head">
+      <h2>配置編輯</h2>
+      <button id="edit-toggle" class="panel-toggle" aria-expanded="false" aria-controls="edit-body" title="展開編輯面板">+</button>
+    </div>
+    <p class="edit-sel" id="edit-sel" aria-live="polite">點選櫃體或設備以移動或旋轉</p>
+    <div class="actions">
+      <button id="rot-cw" disabled title="順時針轉 90°（R）">↻ 順時針 90°</button>
+      <button id="rot-ccw" disabled title="逆時針轉 90°（Shift+R）">↺ 逆時針 90°</button>
+    </div>
+    <div class="edit-body" id="edit-body">
+      <div class="actions">
+        <button id="layout-export">匯出配置檔</button>
+        <button id="layout-import">載入配置檔</button>
+        <button id="layout-reset">還原預設</button>
+        <input type="file" id="layout-file" accept=".json,application/json" hidden>
+      </div>
+      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
+    </div>
+    <p class="edit-status" id="edit-status"></p>
   </aside>
   <div class="note">單位：公尺（尺寸標示為公分）</div>
 
@@ -175,16 +207,109 @@
     // Footprints are in metres. x is left/right; z increases toward the front of the room.
     // The arrangement follows the relative positions in the supplied plan.
     const cabinets = [
-      { name: '櫃體 1', w: 1.8, d: .6, x: -.25, z: .3, rotation: -Math.PI / 2 },
-      { name: '櫃體 2', w: .6, d: .9, x: -.25, z: 1.65 },
+      // Defaults taken from cabinet_layout.json (2026-12-03 export).
+      { name: '櫃體 1', w: 1.8, d: .6, x: .9, z: 1.8, rotation: 0 },
+      { name: '櫃體 2', w: .6, d: .9, x: -.25, z: -.15 },
       { name: '櫃體 3', w: .6, d: 1.2, x: .65, z: -.3, rotation: -Math.PI / 2 },
       { name: '櫃體 4', w: .9, d: .9, x: 1.65, z: .45 },
       { name: '櫃體 5', w: .9, d: .6, x: 1.65, z: 1.2 },
-      // Rotated CW 90° from the previous CCW-90° placement (net 0°); its north-west corner
-      // meets cabinet 5's south-east corner (x=1.2, z=1.5) diagonally.
-      { name: '櫃體 6', w: .6, d: .75, x: .9, z: 1.875, rotation: 0 },
-      { name: '櫃體 7', w: .3, d: .3, x: .65, z: .6 },
+      { name: '櫃體 6', w: .6, d: .75, x: -.25, z: .675, rotation: 0 },
+      { name: '櫃體 7', w: .3, d: .3, x: .65, z: .7 },
     ];
+
+    // Fixed low wall around the cell. The east and west walls are 340 cm (interior north–south, x);
+    // the north and south walls are 295 cm (interior east–west, z);
+    // the wall stands outside the interior line. Its inner south face is flush with the south
+    // edge of cabinets 1/2 (x = −0.55) and its inner west face with the west edge of cabinets 1/3
+    // (z = −0.60). An 85 cm opening in the south wall sits flush with the inner east corner.
+    const WALL = {
+      cx: -.55 + 3.40 / 2, cz: -.60 + 2.95 / 2, sx: 3.40, sz: 2.95,
+      height: .20, thick: .10, gap: .85, gapFromEast: 0,
+    };
+    WALL.x0 = WALL.cx - WALL.sx / 2; WALL.x1 = WALL.cx + WALL.sx / 2;
+    WALL.z0 = WALL.cz - WALL.sz / 2; WALL.z1 = WALL.cz + WALL.sz / 2;
+    const wallGroup = new THREE.Group();
+    wallGroup.name = '矮牆';
+    {
+      const mat = new THREE.MeshStandardMaterial({ color: 0xb8b0a4, roughness: .9 });
+      const { x0, x1, z0, z1, height: h, thick: t } = WALL;
+      const seg = (xa, xb, za, zb) => {
+        const mesh = new THREE.Mesh(new THREE.BoxGeometry(xb - xa, h, zb - za), mat);
+        mesh.position.set((xa + xb) / 2, h / 2, (za + zb) / 2);
+        mesh.castShadow = mesh.receiveShadow = true;
+        const edge = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry), new THREE.LineBasicMaterial({ color: 0x5f5850 }));
+        mesh.add(edge);
+        wallGroup.add(mesh);
+      };
+      seg(x1, x1 + t, z0 - t, z1 + t);                 // north
+      seg(x0 - t, x1, z0 - t, z0);                     // west
+      seg(x0 - t, x1, z1, z1 + t);                     // east
+      const gapE = z1 - WALL.gapFromEast, gapW = gapE - WALL.gap;
+      seg(x0 - t, x0, z0, gapW);                       // south, west of the opening
+      if (gapE < z1) seg(x0 - t, x0, gapE, z1);        // south, east of the opening
+    }
+    // Door swing in the south opening, drawn on the floor: a quarter circle with radius = opening
+    // width, the open leaf, and the arc. hinge: 'east' | 'west' jamb; swing: 'out' (south, outside
+    // the wall) | 'in' (north, into the cell — sweeps over cabinet 1's south-west corner in the current layout).
+    WALL.door = { hinge: 'east', swing: 'in' };
+    {
+      const { hinge, swing } = WALL.door;
+      const gapE = WALL.z1 - WALL.gapFromEast, gapW = gapE - WALL.gap, r = WALL.gap;
+      const faceX = swing === 'out' ? WALL.x0 - WALL.thick : WALL.x0;   // wall face the leaf sits on
+      const hz = hinge === 'east' ? gapE : gapW;
+      const closed = new THREE.Vector2(0, hinge === 'east' ? -1 : 1);     // (x, z) toward the other jamb
+      const open = new THREE.Vector2(swing === 'out' ? -1 : 1, 0);
+      const y = .003, N = 48;
+      const at = t => new THREE.Vector3(
+        faceX + r * (Math.cos(t) * closed.x + Math.sin(t) * open.x), y,
+        hz + r * (Math.cos(t) * closed.y + Math.sin(t) * open.y));
+      const arc = Array.from({ length: N + 1 }, (_, i) => at(i / N * Math.PI / 2));
+      const hingeP = new THREE.Vector3(faceX, y, hz);
+      const fan = [];
+      for (let i = 0; i < N; i++) fan.push(hingeP, arc[i], arc[i + 1]);
+      const doorGroup = new THREE.Group();
+      doorGroup.name = '門開啟範圍';
+      const area = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(fan),
+        new THREE.MeshBasicMaterial({ color: 0xf59e0b, transparent: true, opacity: .22, side: THREE.DoubleSide, depthWrite: false }));
+      area.renderOrder = 1;
+      const lineMat = new THREE.LineBasicMaterial({ color: 0xb45309 });
+      const arcLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(arc), lineMat);
+      const leaf = new THREE.Line(new THREE.BufferGeometry().setFromPoints([hingeP, arc[N]]), lineMat);
+      const leafBox = new THREE.Mesh(new THREE.BoxGeometry(.03, .02, .03), new THREE.MeshBasicMaterial({ color: 0xb45309 }));
+      leafBox.position.copy(hingeP).setY(.01);
+      doorGroup.add(area, arcLine, leaf, leafBox);
+      wallGroup.add(doorGroup);
+    }
+    // Walkway: a 50 cm strip on the floor from the south opening along the inner face of the
+    // east wall up to the north wall, showing where people walk.
+    WALL.walk = { width: .50 };
+    WALL.walk.x0 = WALL.x0; WALL.walk.x1 = WALL.x1;
+    WALL.walk.z1 = WALL.z1; WALL.walk.z0 = WALL.z1 - WALL.walk.width;
+    {
+      const { x0, x1, z0, z1 } = WALL.walk, y = .002;
+      const strip = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
+        new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
+      strip.rotation.x = -Math.PI / 2;
+      strip.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
+      strip.renderOrder = 1;
+      const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z0), new THREE.Vector3(x1, y, z1), new THREE.Vector3(x0, y, z1),
+      ]), new THREE.LineDashedMaterial({ color: 0x15803d, dashSize: .08, gapSize: .05 }));
+      outline.computeLineDistances();
+      // Chevrons pointing north (into the cell) along the centre line.
+      const zc = (z0 + z1) / 2, hw = (z1 - z0) * .3, chevronMat = new THREE.LineBasicMaterial({ color: 0x15803d });
+      const walkGroup = new THREE.Group();
+      walkGroup.name = '走道';
+      walkGroup.add(strip, outline);
+      for (let x = x0 + .35; x < x1 - .1; x += .5) {
+        walkGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
+          new THREE.Vector3(x - .12, y, zc - hw), new THREE.Vector3(x, y, zc), new THREE.Vector3(x - .12, y, zc + hw),
+        ]), chevronMat));
+      }
+      wallGroup.add(walkGroup);
+    }
+    wallGroup.traverse(o => { o.userData.noPick = true; });
+    scene.add(wallGroup);
 
     function labelTexture(text, dims) {
       const canvas = document.createElement('canvas');
@@ -229,7 +354,12 @@
       group.position.set(item.x, 0, item.z);
       group.rotation.y = item.rotation ?? 0;
       group.visible = item.visible !== false;
+      group.userData.cabinet = item;
       scene.add(group);
+      item.group = group; item.body = body; item.edge = edge;
+      // Rotation as clockwise quarter turns (top view); rotation.y = -turns × 90°.
+      item.turns = ((Math.round(-(item.rotation ?? 0) / (Math.PI / 2)) % 4) + 4) % 4;
+      item.defaults = { x: item.x, z: item.z, turns: item.turns };
     }
 
     // Ice-cream machine sits south of the cup-lid machine on cabinet 3.
@@ -268,7 +398,7 @@
     machineLabel.position.set(0, .42, .403);
     iceCreamMachine.add(machineLabel);
     // Placed south of cabinet 3; west edge flush with cabinet 3, projects 0.2 m east.
-    iceCreamMachine.position.set(.375, .8, -.2);
+    iceCreamMachine.position.set(.275, .8, 1.8);
     scene.add(iceCreamMachine);
 
     // Cup-drop machine sits on cabinet 5, with its front edge aligned to the
@@ -306,7 +436,7 @@
     );
     cupDropLabel.position.set(0, .27, .203);
     cupDropMachine.add(cupDropLabel);
-    cupDropMachine.position.set(1.65, .8, 1.15);
+    cupDropMachine.position.set(1.65, .8, 1.2);
     scene.add(cupDropMachine);
 
     // Ice maker is centered on cabinet 6 and turned CW 90° together with it.
@@ -343,7 +473,7 @@
     );
     iceMakerLabel.position.set(0, .45, .278);
     iceMaker.add(iceMakerLabel);
-    iceMaker.position.set(.9, .8, 1.875);
+    iceMaker.position.set(.875, .8, 1.8);
     iceMaker.rotation.y = -Math.PI / 2;
     scene.add(iceMaker);
 
@@ -382,7 +512,7 @@
     );
     coffeeLabel.position.set(0, .37, .303);
     coffeeMachine.add(coffeeLabel);
-    coffeeMachine.position.set(1.5, .8, .65);
+    coffeeMachine.position.set(1.5, .8, .7);
     coffeeMachine.rotation.y = Math.PI / 2;
     scene.add(coffeeMachine);
 
@@ -474,7 +604,7 @@
     //   inner rotation.x = -90° turns Z-up into Y-up; outer rotation.y = 0 keeps
     //   robot +X (forward) on world +X (north). Robot +Y (left) ends up at world -Z (west).
     const robotArm = new THREE.Group();
-    robotArm.position.set(.65, .8, .6); // base flange centred on cabinet 7's top surface
+    robotArm.position.set(.65, .8, .7); // base flange centred on cabinet 7's top surface
     const robotYaw = new THREE.Group();
     robotYaw.rotation.y = 0; // facing north
     robotArm.add(robotYaw);
@@ -626,6 +756,351 @@
     });
     document.querySelector('#joint-zero').addEventListener('click', () => GP8_JOINTS.forEach((_, i) => setJoint(i, 0)));
 
+    // ---------------------------------------------------------------------------------
+    // Layout editor: select / drag / rotate cabinets and equipment (90° steps),
+    // auto-save to localStorage, export/import JSON.
+    // Equipment is parented to the cabinet under its centre, so it follows that cabinet;
+    // the GP8 arm is fixed to cabinet 7.
+    scene.updateMatrixWorld(true);
+    const HALF_PI = Math.PI / 2;
+    const normTurns = t => ((Math.round(t) % 4) + 4) % 4;
+    const round3 = v => Math.round(v * 1000) / 1000;
+    const cabinetByName = Object.fromEntries(cabinets.map(c => [c.name, c]));
+    for (const c of cabinets) { c.kind = 'cabinet'; c.obj = c.group; c.group.userData.item = c; }
+    cabinetByName['櫃體 7'].group.attach(robotArm);
+    reachGroup.traverse(o => { o.userData.noPick = true; });
+
+    const equipment = [
+      { name: '冰淇淋機', obj: iceCreamMachine, w: .3, d: .8 },
+      { name: '落杯機', obj: cupDropMachine, w: .9, d: .4 },
+      { name: '製冰機', obj: iceMaker, w: .6, d: .55 },
+      { name: '咖啡機', obj: coffeeMachine, w: .4, d: .6 },
+      { name: '封膜機', obj: sealingMachine, w: .3, d: .5 },
+      { name: '杯蓋機', obj: cupLidMachine, w: .65, d: .45 },
+    ];
+    const equipmentByName = Object.fromEntries(equipment.map(e => [e.name, e]));
+    for (const e of equipment) {
+      e.kind = 'equipment';
+      e.body = e.obj.children.find(o => o.isMesh && o.geometry.type === 'BoxGeometry');
+      e.edge = e.obj.children.find(o => o.isLineSegments);
+      e.obj.userData.item = e;
+    }
+    const allItems = [...cabinets, ...equipment];
+
+    // World pose (centre x/z in metres, clockwise quarter turns) of any item.
+    const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
+    function pose(item) {
+      if (item.kind === 'cabinet') return { x: item.group.position.x, z: item.group.position.z, turns: item.turns };
+      item.obj.updateWorldMatrix(true, false);
+      item.obj.matrixWorld.decompose(_p, _q, _s);
+      _e.setFromQuaternion(_q, 'YXZ');
+      return { x: _p.x, z: _p.z, turns: normTurns(-_e.y / HALF_PI) };
+    }
+    function footprint(item, p = pose(item)) {
+      const [sx, sz] = p.turns % 2 ? [item.d, item.w] : [item.w, item.d];
+      return { x0: p.x - sx / 2, x1: p.x + sx / 2, z0: p.z - sz / 2, z1: p.z + sz / 2, sx, sz };
+    }
+    const overlaps = (a, b) => a.x0 < b.x1 - 1e-3 && b.x0 < a.x1 - 1e-3 && a.z0 < b.z1 - 1e-3 && b.z0 < a.z1 - 1e-3;
+    const peersOf = item => (item.kind === 'cabinet' ? cabinets : equipment).filter(o => o !== item && o.obj.visible);
+    const overlapping = item => { const f = footprint(item); return peersOf(item).filter(o => overlaps(f, footprint(o))); };
+    function cabinetUnder(x, z) {
+      return cabinets.find(c => {
+        if (!c.group.visible) return false;
+        const f = footprint(c);
+        return x >= f.x0 - 1e-6 && x <= f.x1 + 1e-6 && z >= f.z0 - 1e-6 && z <= f.z1 + 1e-6;
+      }) || null;
+    }
+
+    function setCabinet(c, x, z, turns = c.turns) {
+      c.turns = normTurns(turns);
+      c.group.position.set(round3(x), 0, round3(z));
+      c.group.rotation.y = -c.turns * HALF_PI;
+    }
+    // Place equipment in world coordinates on the cabinet tops, then parent it to the cabinet under it.
+    function setEquipment(e, x, z, turns) {
+      scene.attach(e.obj);
+      e.obj.position.set(round3(x), .8, round3(z));
+      e.obj.rotation.set(0, -normTurns(turns) * HALF_PI, 0);
+      e.obj.updateMatrixWorld(true);
+      e.cabinet = cabinetUnder(x, z);
+      if (e.cabinet) e.cabinet.group.attach(e.obj);
+    }
+    const setItem = (item, x, z, turns) => item.kind === 'cabinet' ? setCabinet(item, x, z, turns) : setEquipment(item, x, z, turns);
+
+    for (const e of equipment) {
+      const p = pose(e);
+      e.defaults = p;
+      setEquipment(e, p.x, p.z, p.turns);
+    }
+
+    const STORAGE_KEY = 'cabinet-layout:editable_copy:v1';
+    const GRID = .025, SNAP = .04;
+    const editSel = document.querySelector('#edit-sel');
+    const editStatus = document.querySelector('#edit-status');
+    const rotCw = document.querySelector('#rot-cw');
+    const rotCcw = document.querySelector('#rot-ccw');
+    let selected = null;
+
+    const outsideWall = item => {
+      if (item.kind !== 'cabinet' || !item.group.visible) return false;
+      const f = footprint(item), e = 1e-4;
+      return f.x0 < WALL.x0 - e || f.x1 > WALL.x1 + e || f.z0 < WALL.z0 - e || f.z1 > WALL.z1 + e;
+    };
+
+    const inWalkway = item => {
+      if (item.kind === 'cabinet' ? !item.group.visible : !item.obj.visible) return false;
+      return overlaps(footprint(item), WALL.walk);
+    };
+
+    function refresh() {
+      for (const item of allItems) {
+        const bad = overlapping(item).length > 0 || (item.kind === 'equipment' && !item.cabinet) || outsideWall(item) || inWalkway(item);
+        item.edge.material.color.set(bad ? 0xd92d20 : item === selected ? 0x1d6fd6 : 0x111820);
+        item.body.material.emissive.set(item === selected ? 0x2563eb : bad ? 0xd92d20 : 0x000000);
+        item.body.material.emissiveIntensity = item === selected ? .22 : bad ? .2 : 0;
+      }
+      rotCw.disabled = rotCcw.disabled = !selected;
+      if (!selected) { editSel.textContent = '點選櫃體或設備以移動或旋轉'; editSel.classList.remove('warn'); return; }
+      const p = pose(selected), f = footprint(selected, p);
+      const warns = overlapping(selected).map(o => `與${o.name}重疊`);
+      if (outsideWall(selected)) warns.push('超出矮牆內側');
+      if (inWalkway(selected)) warns.push('佔用走道');
+      let where = '';
+      if (selected.kind === 'equipment') {
+        where = selected.cabinet ? `　放在${selected.cabinet.name}上` : '';
+        if (!selected.cabinet) warns.push('中心不在任何櫃體上');
+      }
+      editSel.textContent = `${selected.name}　中心 (${p.x.toFixed(3)}, ${p.z.toFixed(3)}) m　順時針 ${p.turns * 90}°　佔地 南北 ${Math.round(f.sx * 100)} × 東西 ${Math.round(f.sz * 100)} cm${where}` + (warns.length ? `　⚠ ${warns.join('、')}` : '');
+      editSel.classList.toggle('warn', warns.length > 0);
+    }
+
+    // Grid snap of the centre, then snap any footprint edge to a nearby edge of a cabinet
+    // (and, for equipment, of other equipment) within SNAP metres.
+    function snapPosition(item, x, z, turns, free) {
+      if (free) return [x, z];
+      let sx = Math.round(x / GRID) * GRID, sz = Math.round(z / GRID) * GRID;
+      const f = footprint(item, { x, z, turns });
+      const targets = item.kind === 'cabinet' ? peersOf(item) : [...cabinets.filter(c => c.group.visible), ...peersOf(item)];
+      let bestX = SNAP, bestZ = SNAP;
+      for (const o of targets) {
+        const g = footprint(o);
+        for (const [mine, theirs] of [[f.x0, g.x0], [f.x0, g.x1], [f.x1, g.x0], [f.x1, g.x1]]) {
+          const d = theirs - mine;
+          if (Math.abs(d) < Math.abs(bestX)) { bestX = d; sx = x + d; }
+        }
+        for (const [mine, theirs] of [[f.z0, g.z0], [f.z0, g.z1], [f.z1, g.z0], [f.z1, g.z1]]) {
+          const d = theirs - mine;
+          if (Math.abs(d) < Math.abs(bestZ)) { bestZ = d; sz = z + d; }
+        }
+      }
+      if (item.kind === 'cabinet') {   // cabinets also snap to the inner faces of the low wall
+        for (const [mine, theirs] of [[f.x0, WALL.x0], [f.x1, WALL.x1]]) {
+          const d = theirs - mine;
+          if (Math.abs(d) < Math.abs(bestX)) { bestX = d; sx = x + d; }
+        }
+        for (const [mine, theirs] of [[f.z0, WALL.z0], [f.z1, WALL.z1]]) {
+          const d = theirs - mine;
+          if (Math.abs(d) < Math.abs(bestZ)) { bestZ = d; sz = z + d; }
+        }
+      }
+      return [sx, sz];
+    }
+
+    // Saved layout. v2 adds equipment (world centre + turns); v1 files (cabinets only) still load.
+    function layoutData() {
+      const entry = item => { const p = pose(item); return { x: round3(p.x), z: round3(p.z), turns: p.turns }; };
+      return {
+        version: 2,
+        savedAt: new Date().toISOString(),
+        note: 'x = 北(+)/南(−), z = 東(+)/西(−), 公尺，底面中心；turns = 俯視順時針 90° 次數；設備座標為世界座標',
+        cabinets: Object.fromEntries(cabinets.map(c => [c.name, entry(c)])),
+        equipment: Object.fromEntries(equipment.map(e => [e.name, entry(e)])),
+      };
+    }
+    function applyLayout(data) {
+      if (!data || typeof data.cabinets !== 'object') throw new Error('格式不符');
+      let n = 0;
+      const valid = v => v && Number.isFinite(v.x) && Number.isFinite(v.z);
+      for (const [name, v] of Object.entries(data.cabinets)) {
+        const c = cabinetByName[name];
+        if (!c || !valid(v)) continue;
+        setCabinet(c, v.x, v.z, Number.isInteger(v.turns) ? v.turns : c.turns);
+        n++;
+      }
+      scene.updateMatrixWorld(true);
+      for (const [name, v] of Object.entries(data.equipment || {})) {
+        const e = equipmentByName[name];
+        if (!e || !valid(v)) continue;
+        setEquipment(e, v.x, v.z, Number.isInteger(v.turns) ? v.turns : pose(e).turns);
+        n++;
+      }
+      if (!n) throw new Error('沒有可套用的項目');
+      return n;
+    }
+    // Auto-save goes to this browser's localStorage and, when the page is served by
+    // tools/serve.py, also to cabinet_layout.json next to the HTML (PUT). On open, whichever
+    // of the two was saved last is applied.
+    const LAYOUT_FILE = 'cabinet_layout.json';
+    const canUseFile = location.protocol === 'http:' || location.protocol === 'https:';
+    let fileSaving = Promise.resolve(), fileNote = '';
+    function saveFile(data) {
+      if (!canUseFile) { fileNote = '（file:// 開啟無法寫檔，請用 tools/serve.py 開啟）'; return Promise.resolve(false); }
+      fileSaving = fileSaving.then(() => fetch(LAYOUT_FILE, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
+      })).then(r => {
+        fileNote = r.ok ? `，並寫入 ${LAYOUT_FILE}` : '（此伺服器不支援寫檔，請用 tools/serve.py 開啟）';
+        return r.ok;
+      }, () => { fileNote = `（寫入 ${LAYOUT_FILE} 失敗）`; return false; });
+      return fileSaving;
+    }
+    function save() {
+      const data = layoutData();
+      let local = true;
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch { local = false; }
+      const time = new Date().toLocaleTimeString();
+      const show = () => {
+        editStatus.textContent = local
+          ? `已自動儲存於此瀏覽器${fileNote}（${time}）`
+          : `此瀏覽器無法自動儲存${fileNote || '，請用「匯出配置檔」保存'}（${time}）`;
+      };
+      show();
+      saveFile(data).then(show);
+    }
+    async function loadSaved() {
+      let local = null, file = null;
+      try { local = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'); } catch {}
+      if (canUseFile) {
+        try {
+          const r = await fetch(LAYOUT_FILE, { cache: 'no-store' });
+          if (r.ok) file = await r.json();
+        } catch {}
+      }
+      const t = d => (d && Date.parse(d.savedAt)) || 0;
+      const pick = t(file) > t(local) ? [` ${LAYOUT_FILE} 檔案`, file] : ['此瀏覽器', local];
+      if (!pick[1]) return;
+      try {
+        applyLayout(pick[1]);
+        selected = null; refresh();
+        editStatus.textContent = `已載入${pick[0]}的配置（${new Date(pick[1].savedAt).toLocaleString()}）`;
+      } catch { /* corrupt: keep defaults */ }
+    }
+    loadSaved();
+
+    // Picking and dragging. Cabinets move on the floor plane, equipment on the cabinet-top plane.
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const dragPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+    const hitPoint = new THREE.Vector3();
+    let drag = null;
+    function setPointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.set((e.clientX - rect.left) / rect.width * 2 - 1, -(e.clientY - rect.top) / rect.height * 2 + 1);
+      raycaster.setFromCamera(pointer, camera);
+    }
+    function pickItem() {
+      const roots = [...cabinets.map(c => c.group), ...equipment.filter(e => e.obj.parent === scene).map(e => e.obj)];
+      for (const h of raycaster.intersectObjects(roots, true)) {
+        if (h.object.userData.noPick || h.object.isLine) continue;
+        let o = h.object;
+        while (o && !o.userData.item) o = o.parent;   // innermost item: equipment before its cabinet
+        if (o) return o.userData.item;
+      }
+      return null;
+    }
+    renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      setPointer(e);
+      const item = pickItem();
+      drag = { start: [e.clientX, e.clientY], item, moved: false };
+      if (!item) return;
+      controls.enabled = false;
+      renderer.domElement.setPointerCapture(e.pointerId);
+      dragPlane.constant = item.kind === 'equipment' ? -.8 : 0;
+      const p = pose(item);
+      drag.turns = p.turns;
+      if (raycaster.ray.intersectPlane(dragPlane, hitPoint)) drag.offset = [p.x - hitPoint.x, p.z - hitPoint.z];
+      selected = item;
+      refresh();
+    }, { capture: true });
+    renderer.domElement.addEventListener('pointermove', e => {
+      if (!drag) return;
+      if (Math.hypot(e.clientX - drag.start[0], e.clientY - drag.start[1]) > 4) drag.moved = true;
+      if (!drag.item || !drag.offset || !drag.moved) return;
+      setPointer(e);
+      if (!raycaster.ray.intersectPlane(dragPlane, hitPoint)) return;
+      const item = drag.item;
+      const [x, z] = snapPosition(item, hitPoint.x + drag.offset[0], hitPoint.z + drag.offset[1], drag.turns, e.shiftKey);
+      setItem(item, x, z, drag.turns);
+      refresh();
+    });
+    function endDrag(e) {
+      if (!drag) return;
+      if (drag.item) {
+        controls.enabled = true;
+        if (renderer.domElement.hasPointerCapture(e.pointerId)) renderer.domElement.releasePointerCapture(e.pointerId);
+        if (drag.moved) save();
+      } else if (!drag.moved) {
+        selected = null;   // plain click on empty space clears the selection
+        refresh();
+      }
+      drag = null;
+    }
+    renderer.domElement.addEventListener('pointerup', endDrag);
+    renderer.domElement.addEventListener('pointercancel', endDrag);
+
+    function rotateSelected(dir) {
+      if (!selected) return;
+      const p = pose(selected);
+      setItem(selected, p.x, p.z, p.turns + dir);
+      refresh();
+      save();
+    }
+    rotCw.addEventListener('click', () => rotateSelected(1));
+    rotCcw.addEventListener('click', () => rotateSelected(-1));
+    addEventListener('keydown', e => {
+      if (e.target.closest && e.target.closest('input, textarea')) return;
+      if (e.key === 'r' || e.key === 'R') rotateSelected(e.shiftKey ? -1 : 1);
+      if (e.key === 'Escape') { selected = null; refresh(); }
+    });
+
+    document.querySelector('#layout-export').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify(layoutData(), null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cabinet_layout.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      editStatus.textContent = '已匯出 cabinet_layout.json';
+    });
+    const fileInput = document.querySelector('#layout-file');
+    document.querySelector('#layout-import').addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', async () => {
+      const file = fileInput.files[0];
+      if (!file) return;
+      try {
+        const n = applyLayout(JSON.parse(await file.text()));
+        refresh(); save();
+        editStatus.textContent = `已載入 ${file.name}（${n} 個項目）`;
+      } catch (err) {
+        editStatus.textContent = `載入失敗：${err.message}`;
+      }
+      fileInput.value = '';
+    });
+    document.querySelector('#layout-reset').addEventListener('click', () => {
+      if (!confirm(`還原成預設配置？此瀏覽器存的配置會被清除，${LAYOUT_FILE} 也會改寫成預設值（舊檔留成 .bak）。`)) return;
+      for (const c of cabinets) setCabinet(c, c.defaults.x, c.defaults.z, c.defaults.turns);
+      scene.updateMatrixWorld(true);
+      for (const e of equipment) setEquipment(e, e.defaults.x, e.defaults.z, e.defaults.turns);
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      selected = null; refresh();
+      editStatus.textContent = '已還原預設配置';
+      saveFile(layoutData()).then(ok => { if (ok) editStatus.textContent = `已還原預設配置，並寫入 ${LAYOUT_FILE}`; });
+    });
+    refresh();
+    // Narrow screens stack the joint panel above the edit panel; track the edit panel's height.
+    const editPanel = document.querySelector('.edit-panel');
+    new ResizeObserver(() => document.documentElement.style.setProperty('--edit-h', editPanel.offsetHeight + 'px')).observe(editPanel);
+
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
@@ -649,6 +1124,7 @@
     }
     bindCollapse('#panel-toggle', '.panel', '清單');
     bindCollapse('#joint-toggle', '.joint-panel', '各軸面板');
+    bindCollapse('#edit-toggle', '.edit-panel', '編輯面板');
     document.querySelector('#reset').addEventListener('click', () => {
       camera.up.set(0, 1, 0);
       camera.position.copy(initialCamera);
