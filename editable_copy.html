@@ -64,21 +64,21 @@
     <div class="panel-body" id="panel-body">
     <p class="hint">依照平面圖的大致方位排列。拖曳旋轉、滾輪縮放；櫃體高度皆為 80 cm。</p>
     <div class="items">
-      <span>櫃體 1</span><span>180 × 60 cm</span>
+      <span>櫃體 1（不使用，放在牆外）</span><span>180 × 60 cm</span>
       <span>櫃體 2</span><span>60 × 90 cm</span>
       <span>櫃體 3</span><span>60 × 120 cm</span>
       <span>櫃體 4</span><span>90 × 90 cm</span>
       <span>櫃體 5</span><span>90 × 60 cm</span>
       <span>櫃體 6</span><span>60 × 75 cm</span>
       <span>櫃體 7</span><span>30 × 30 cm</span>
-      <span>冰淇淋機（櫃體 1 上）</span><span>30 × 80 × 80 cm</span>
+      <span>冰淇淋機（櫃體 4 上）</span><span>30 × 80 × 80 cm</span>
       <span>落杯機（櫃體 5 上）</span><span>90 × 40 × 50 cm</span>
-      <span>製冰機（櫃體 1 上，CW 90°）</span><span>60 × 55 × 88 cm</span>
+      <span>製冰機（櫃體 6 上）</span><span>60 × 55 × 88 cm</span>
       <span>咖啡機（櫃體 4 上）</span><span>40 × 60 × 70 cm</span>
-      <span>封膜機（櫃體 4 上，咖啡機西側）</span><span>30 × 50 × 60 cm</span>
+      <span>封膜機（櫃體 3 上）</span><span>30 × 50 × 60 cm</span>
       <span>杯蓋機（櫃體 3 上）</span><span>45 × 65 × 80 cm</span>
-      <span>杯架（櫃體 1 上，貼齊北緣）</span><span>15 × 60 × 60 cm</span>
-      <span>GP8 手臂（櫃體 7 上方，朝北）</span><span>臂展約 72.7 cm</span>
+      <span>杯架（櫃體 2 上，貼齊南緣，取杯點）</span><span>15 × 60 × 60 cm</span>
+      <span>GP8 手臂（櫃體 7 上方，朝西）</span><span>臂展約 72.7 cm</span>
       <span>矮牆（內尺寸，南牆東側開口 85 cm；橘色 1/4 圓為門開啟範圍，鉸鏈在東側、向內開；綠色虛線框為沿東牆、北牆 50 cm 走道）</span><span>南北 340 × 東西 295 × 高 20 cm</span>
     </div>
     </div>
@@ -208,14 +208,15 @@
     // Footprints are in metres. x is left/right; z increases toward the front of the room.
     // The arrangement follows the relative positions in the supplied plan.
     const cabinets = [
-      // Defaults taken from cabinet_layout.json (2026-12-03 export).
-      { name: '櫃體 1', w: 1.8, d: .6, x: .9, z: 1.8, rotation: 0 },
-      { name: '櫃體 2', w: .6, d: .9, x: -.25, z: -.15 },
-      { name: '櫃體 3', w: .6, d: 1.2, x: .65, z: -.3, rotation: -Math.PI / 2 },
-      { name: '櫃體 4', w: .9, d: .9, x: 1.65, z: .45 },
-      { name: '櫃體 5', w: .9, d: .6, x: 1.65, z: 1.2 },
-      { name: '櫃體 6', w: .6, d: .75, x: -.25, z: .675, rotation: 0 },
-      { name: '櫃體 7', w: .3, d: .3, x: .65, z: .7 },
+      // Defaults taken from solution2.json (2026-12-03 08:15 UTC). Cabinet 1 is unused and parked
+      // outside the low wall; cabinet 7 (GP8 base) is turned CCW 90°, so the arm faces west.
+      { name: '櫃體 1', w: 1.8, d: .6, x: 1.85, z: -1.7, rotation: -Math.PI / 2 },
+      { name: '櫃體 2', w: .6, d: .9, x: -.25, z: .45 },
+      { name: '櫃體 3', w: .6, d: 1.2, x: .5, z: -.3, rotation: -Math.PI / 2 },
+      { name: '櫃體 4', w: .9, d: .9, x: 1.6, z: .25 },
+      { name: '櫃體 5', w: .9, d: .6, x: 1.6, z: 1 },
+      { name: '櫃體 6', w: .6, d: .75, x: .775, z: 1.55, rotation: -Math.PI / 2 },
+      { name: '櫃體 7', w: .3, d: .3, x: .525, z: .625, rotation: Math.PI / 2 },
     ];
 
     // Fixed low wall around the cell. The east and west walls are 340 cm (interior north–south, x);
@@ -414,7 +415,8 @@
     machineLabel.position.set(0, .42, .403);
     iceCreamMachine.add(machineLabel);
     // Placed south of cabinet 3; west edge flush with cabinet 3, projects 0.2 m east.
-    iceCreamMachine.position.set(.275, .8, 1.8);
+    iceCreamMachine.position.set(1.55, .8, .15);
+    iceCreamMachine.rotation.y = -Math.PI / 2;
     scene.add(iceCreamMachine);
 
     // Cup-drop machine sits on cabinet 5, with its front edge aligned to the
@@ -452,7 +454,7 @@
     );
     cupDropLabel.position.set(0, .27, .203);
     cupDropMachine.add(cupDropLabel);
-    cupDropMachine.position.set(1.65, .8, 1.2);
+    cupDropMachine.position.set(1.6, .8, 1.1);
     scene.add(cupDropMachine);
 
     // Ice maker is centered on cabinet 6 and turned CW 90° together with it.
@@ -489,8 +491,8 @@
     );
     iceMakerLabel.position.set(0, .45, .278);
     iceMaker.add(iceMakerLabel);
-    iceMaker.position.set(.875, .8, 1.8);
-    iceMaker.rotation.y = -Math.PI / 2;
+    iceMaker.position.set(.775, .8, 1.575);
+    iceMaker.rotation.y = Math.PI;
     scene.add(iceMaker);
 
     // Coffee machine is on cabinet 4: align its lower edge to cabinet 4's
@@ -528,8 +530,8 @@
     );
     coffeeLabel.position.set(0, .37, .303);
     coffeeMachine.add(coffeeLabel);
-    coffeeMachine.position.set(1.5, .8, .7);
-    coffeeMachine.rotation.y = Math.PI / 2;
+    coffeeMachine.position.set(1.45, .8, .6);
+    coffeeMachine.rotation.y = -Math.PI / 2;
     scene.add(coffeeMachine);
 
     // Sealing machine sits to the left of the coffee machine on cabinet 4.
@@ -566,8 +568,7 @@
     );
     sealingLabel.position.set(0, .32, .253);
     sealingMachine.add(sealingLabel);
-    sealingMachine.position.set(1.5, .8, .25);
-    sealingMachine.rotation.y = -Math.PI / 2;
+    sealingMachine.position.set(.825, .8, -.25);
     scene.add(sealingMachine);
 
     // Cup rack 15 × 60 × 60 cm (x × z × h) on cabinet 1, flush with its north edge (x = 1.8).
@@ -604,7 +605,8 @@
       label.position.set(0, .45, .303);
       cupRack.add(label);
     }
-    cupRack.position.set(1.725, .8, 1.8);
+    cupRack.position.set(-.325, .8, .6);
+    cupRack.rotation.y = Math.PI;
     scene.add(cupRack);
 
     // Cup-lid machine sits on cabinet 3. Its 65 cm side runs left-to-right,
@@ -643,7 +645,7 @@
     );
     cupLidLabel.position.set(0, .42, .228);
     cupLidMachine.add(cupLidLabel);
-    cupLidMachine.position.set(.925, .8, -.275);
+    cupLidMachine.position.set(.3, .8, -.275);
     cupLidMachine.rotation.y = -Math.PI / 2;
     scene.add(cupLidMachine);
 
@@ -657,7 +659,8 @@
     //   inner rotation.x = -90° turns Z-up into Y-up; outer rotation.y = 0 keeps
     //   robot +X (forward) on world +X (north). Robot +Y (left) ends up at world -Z (west).
     const robotArm = new THREE.Group();
-    robotArm.position.set(.65, .8, .7); // base flange centred on cabinet 7's top surface
+    robotArm.position.set(.525, .8, .625); // base flange centred on cabinet 7's top surface
+    robotArm.rotation.y = Math.PI / 2;     // turns with cabinet 7 (CCW 90°): the arm faces west
     const robotYaw = new THREE.Group();
     robotYaw.rotation.y = 0; // facing north
     robotArm.add(robotYaw);
@@ -845,6 +848,48 @@
     // By default that is the labelled face (local +Z); `front` in the equipment list turns it by
     // clockwise quarter turns (top view) relative to the box, e.g. 1 = CW 90°, -1 = CCW 90°. Green when that face is the one turned toward
     // the GP8 base, orange otherwise.
+    // Name labels on all four sides of each equipment box, sized to fill each face (the original
+    // small front label is replaced). Text is upright and readable from outside the box.
+    function nameTexture(text) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const font = 'bold 160px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.font = font;
+      canvas.width = Math.ceil(ctx.measureText(text).width) + 48;
+      canvas.height = 220;
+      ctx.font = font;
+      ctx.fillStyle = '#111820';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, 116);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      texture.anisotropy = 4;
+      return { texture, aspect: canvas.height / canvas.width };
+    }
+    for (const e of equipment) {
+      const old = e.obj.children.find(o => o.isMesh && o.geometry.type === 'PlaneGeometry' && o.material.map);
+      if (old) e.obj.remove(old);
+      const { texture, aspect } = nameTexture(e.name);
+      const mat = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false });
+      const h = e.body.geometry.parameters.height, cy = e.body.position.y;
+      for (const [ry, faceW, px, pz] of [
+        [0, e.w, 0, e.d / 2 + .003],
+        [Math.PI, e.w, 0, -(e.d / 2 + .003)],
+        [Math.PI / 2, e.d, e.w / 2 + .003, 0],
+        [-Math.PI / 2, e.d, -(e.w / 2 + .003), 0],
+      ]) {
+        let lw = faceW * .86, lh = lw * aspect;
+        const maxH = Math.min(.12, h * .4);
+        if (lh > maxH) { lh = maxH; lw = lh / aspect; }
+        const label = new THREE.Mesh(new THREE.PlaneGeometry(lw, lh), mat);
+        label.rotation.y = ry;
+        label.position.set(px, cy + h * .22, pz);
+        label.renderOrder = 2;
+        e.obj.add(label);
+      }
+    }
+
     const ARROW_OK = 0x16a34a, ARROW_BAD = 0xea580c;
     for (const e of equipment) {
       const h = e.body.geometry.parameters.height, top = e.body.position.y + h / 2 + .004;
@@ -1015,7 +1060,7 @@
         version: 2,
         savedAt: new Date().toISOString(),
         note: 'x = 北(+)/南(−), z = 東(+)/西(−), 公尺，底面中心；turns = 俯視順時針 90° 次數；設備座標為世界座標',
-        cabinets: Object.fromEntries(cabinets.map(c => [c.name, entry(c)])),
+        cabinets: Object.fromEntries(cabinets.map(c => [c.name, c.group.visible ? entry(c) : { ...entry(c), hidden: true }])),
         equipment: Object.fromEntries(equipment.map(e => [e.name, entry(e)])),
       };
     }
@@ -1027,6 +1072,7 @@
         const c = cabinetByName[name];
         if (!c || !valid(v)) continue;
         setCabinet(c, v.x, v.z, Number.isInteger(v.turns) ? v.turns : c.turns);
+        c.group.visible = !v.hidden;   // `hidden: true` leaves a cabinet out of the layout
         n++;
       }
       scene.updateMatrixWorld(true);
@@ -1043,6 +1089,9 @@
     // tools/serve.py, also to cabinet_layout.json next to the HTML (PUT). On open, whichever
     // of the two was saved last is applied.
     const LAYOUT_FILE = 'cabinet_layout.json';
+    // savedAt of the layout the code defaults were taken from (solution2.json). Saved layouts that
+    // are not newer than this are ignored, so opening the page shows these defaults.
+    const DEFAULTS_SAVED_AT = Date.parse('2026-12-03T08:15:18.383Z');
     const canUseFile = location.protocol === 'http:' || location.protocol === 'https:';
     let fileSaving = Promise.resolve(), fileNote = '';
     function saveFile(data) {
@@ -1078,6 +1127,9 @@
         } catch {}
       }
       const t = d => (d && Date.parse(d.savedAt)) || 0;
+      // Layouts saved before the current code defaults were set are stale: ignore them.
+      if (t(local) <= DEFAULTS_SAVED_AT) local = null;
+      if (t(file) <= DEFAULTS_SAVED_AT) file = null;
       const pick = t(file) > t(local) ? [` ${LAYOUT_FILE} 檔案`, file] : ['此瀏覽器', local];
       if (!pick[1]) return;
       try {
@@ -1100,7 +1152,7 @@
       raycaster.setFromCamera(pointer, camera);
     }
     function pickItem() {
-      const roots = [...cabinets.map(c => c.group), ...equipment.filter(e => e.obj.parent === scene).map(e => e.obj)];
+      const roots = [...cabinets.filter(c => c.group.visible).map(c => c.group), ...equipment.filter(e => e.obj.parent === scene && e.obj.visible).map(e => e.obj)];
       for (const h of raycaster.intersectObjects(roots, true)) {
         if (h.object.userData.noPick || h.object.isLine) continue;
         let o = h.object;
@@ -1190,7 +1242,7 @@
     });
     document.querySelector('#layout-reset').addEventListener('click', () => {
       if (!confirm(`還原成預設配置？此瀏覽器存的配置會被清除，${LAYOUT_FILE} 也會改寫成預設值（舊檔留成 .bak）。`)) return;
-      for (const c of cabinets) setCabinet(c, c.defaults.x, c.defaults.z, c.defaults.turns);
+      for (const c of cabinets) { setCabinet(c, c.defaults.x, c.defaults.z, c.defaults.turns); c.group.visible = c.visible !== false; }
       scene.updateMatrixWorld(true);
       for (const e of equipment) setEquipment(e, e.defaults.x, e.defaults.z, e.defaults.turns);
       try { localStorage.removeItem(STORAGE_KEY); } catch {}
