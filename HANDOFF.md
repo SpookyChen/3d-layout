@@ -13,6 +13,11 @@
 
 `comparison.html` 使用相對路徑載入前兩個 HTML，請保留三個檔案在同一資料夾。
 
+`index.html` 的櫃體 7 上方放了 GP8 手臂。網格 `meshes/gp8_*.json` 由 `src/gp8/stl/`（ROS-Industrial `motoman_gp8_support`，noetic-devel）經 `~/Documents/Claude_Sandbox/YASKAWA_3D/tools/stl_to_json.py` 產生，不要手改；關節原點、轉軸、軟極限以 `src/gp8/gp8_macro.xacro` 為準。網格以 `fetch()` 載入，`meshes/` 要和 HTML 放在一起。
+
+- 底座法蘭面中心在櫃體 7 頂面中央 `(0.65, 0.8, 0.6)`；零位為下臂垂直、上臂水平朝西（機器人 +X → 世界 −Z，+Y → 世界 −X 南，+Z → 世界 +Y）。
+- 右上「GP8 各軸角度」面板可調 S/L/U/R/B/T（度），範圍限制在 xacro 軟極限；「全部歸零」回零位。S 正向由西轉向南。
+
 ## 開啟場景
 
 Three.js 透過 CDN 載入 ES modules。直接以 `file://` 雙擊 HTML 時，瀏覽器可能阻擋模組載入。請在此資料夾開啟終端機並執行：

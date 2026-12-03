@@ -19,7 +19,14 @@
     button { border: 1px solid #d6dce3; border-radius: 8px; background: #fff; color: #202a35; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
     button:hover { background: #f0f3f6; }
     .note { position: fixed; right: 18px; bottom: 14px; z-index: 2; padding: 7px 10px; border-radius: 8px; color: #536172; background: #ffffffd9; font-size: 11px; }
-    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } }
+    .joint-panel { position: fixed; z-index: 2; top: 18px; right: 18px; width: min(300px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
+    .joint-panel h2 { margin: 0 0 10px; font-size: 14px; }
+    .joint { display: grid; grid-template-columns: 18px 1fr 56px; grid-template-rows: auto auto; column-gap: 8px; align-items: center; margin-bottom: 6px; font-size: 12px; }
+    .joint .tag { font-weight: 700; }
+    .joint input[type=range] { width: 100%; margin: 0; }
+    .joint input[type=number] { width: 56px; padding: 3px 4px; border: 1px solid #d6dce3; border-radius: 6px; font: inherit; font-variant-numeric: tabular-nums; text-align: right; }
+    .joint .range { grid-column: 2 / 4; color: #8a95a3; font-size: 10px; }
+    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: 44px; right: 10px; padding: 10px 12px; } .joint-panel h2 { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
   </style>
   <script type="importmap">
     { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
@@ -44,11 +51,17 @@
       <span>咖啡機（置於櫃體 1 上方）</span><span>40 × 60 × 70 cm</span>
       <span>封膜機（咖啡機左側）</span><span>30 × 50 × 60 cm</span>
       <span>杯蓋機（置於櫃體 3 上方）</span><span>45 × 65 × 80 cm</span>
+      <span>GP8 手臂（櫃體 7 上方，朝西）</span><span>臂展約 72.7 cm</span>
     </div>
     <div class="actions">
       <button id="reset">重設視角</button>
       <button id="top">俯視配置</button>
     </div>
+  </aside>
+  <aside class="joint-panel">
+    <h2>GP8 各軸角度（°）</h2>
+    <div id="joint-list"></div>
+    <div class="actions"><button id="joint-zero">全部歸零</button></div>
   </aside>
   <div class="note">單位：公尺（尺寸標示為公分）</div>
 
@@ -419,6 +432,117 @@
     cupLidMachine.add(cupLidLabel);
     cupLidMachine.position.set(-.275, .8, .825);
     scene.add(cupLidMachine);
+
+    // Robot arm on cabinet 7, using the real MOTOMAN GP8 meshes from ROS-Industrial
+    // motoman_gp8_support (noetic-devel). Source STL + xacro are in src/gp8/; meshes/*.json
+    // are generated from them by YASKAWA_3D/tools/stl_to_json.py — do not hand-edit.
+    // Joint origins, axes and soft limits come from src/gp8/gp8_macro.xacro.
+    // Zero pose: lower arm vertical, upper arm horizontal, pointing west (-Z).
+    // Each axis can be rotated from the joint panel (S/L/U/R/B/T sliders).
+    // URDF frame: X forward, Y left, Z up, metres. Mapping into this scene:
+    //   inner rotation.x = -90° turns Z-up into Y-up; outer rotation.y = +90° turns
+    //   robot +X (forward) to world -Z (west). Robot +Y (left) ends up at world -X (south).
+    const robotArm = new THREE.Group();
+    robotArm.position.set(.65, .8, .6); // base flange centred on cabinet 7's top surface
+    const robotYaw = new THREE.Group();
+    robotYaw.rotation.y = Math.PI / 2;
+    robotArm.add(robotYaw);
+    const robotRoot = new THREE.Group();
+    robotRoot.rotation.x = -Math.PI / 2;
+    robotYaw.add(robotRoot);
+    scene.add(robotArm);
+
+    const GP8_JOINTS = [
+      { tag: 'S', mesh: 'gp8_link_1_s.json', o: [0, 0, .330],    a: [0, 0, 1],  lo: -170, hi: 170 },
+      { tag: 'L', mesh: 'gp8_link_2_l.json', o: [.040, 0, 0],    a: [0, 1, 0],  lo: -65,  hi: 145 },
+      { tag: 'U', mesh: 'gp8_link_3_u.json', o: [0, 0, .345],    a: [0, -1, 0], lo: -70,  hi: 190 },
+      { tag: 'R', mesh: 'gp8_link_4_r.json', o: [.340, 0, .040], a: [-1, 0, 0], lo: -190, hi: 190 },
+      { tag: 'B', mesh: 'gp8_link_5_b.json', o: [0, 0, 0],       a: [0, -1, 0], lo: -135, hi: 135 },
+      { tag: 'T', mesh: 'gp8_link_6_t.json', o: [0, 0, 0],       a: [-1, 0, 0], lo: -360, hi: 360 },
+    ];
+    const robotFrames = [robotRoot];
+    for (const joint of GP8_JOINTS) {
+      const pivot = new THREE.Group();
+      pivot.position.set(...joint.o);
+      robotFrames[robotFrames.length - 1].add(pivot);
+      robotFrames.push(pivot);
+    }
+
+    async function loadQuantizedMesh(file) {
+      const res = await fetch('meshes/' + file);
+      if (!res.ok) throw new Error(file + ' ' + res.status);
+      const d = await res.json();
+      const raw = atob(d.q);
+      const bytes = new Uint8Array(raw.length);
+      for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+      const q = new Uint16Array(bytes.buffer);
+      const pos = new Float32Array(q.length);
+      for (let i = 0; i < q.length; i += 3) {
+        pos[i] = d.min[0] + q[i] * d.scale[0];
+        pos[i + 1] = d.min[1] + q[i + 1] * d.scale[1];
+        pos[i + 2] = d.min[2] + q[i + 2] * d.scale[2];
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geometry.computeVertexNormals();
+      return geometry;
+    }
+
+    const robotBodyMat = new THREE.MeshStandardMaterial({ color: 0x2f6db5, roughness: .42, metalness: .25 });
+    const robotWristMat = new THREE.MeshStandardMaterial({ color: 0x3a4350, roughness: .5, metalness: .35 });
+    const robotFiles = ['gp8_base_link.json', ...GP8_JOINTS.map(j => j.mesh)];
+    Promise.all(robotFiles.map(loadQuantizedMesh)).then(geometries => {
+      geometries.forEach((geometry, i) => {
+        const mesh = new THREE.Mesh(geometry, i >= 5 ? robotWristMat : robotBodyMat);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        robotFrames[i].add(mesh);
+      });
+    }).catch(err => console.error('GP8 mesh load failed:', err));
+
+    const robotLabelCanvas = document.createElement('canvas');
+    robotLabelCanvas.width = 1024;
+    robotLabelCanvas.height = 300;
+    const robotLabelContext = robotLabelCanvas.getContext('2d');
+    robotLabelContext.fillStyle = '#111820';
+    robotLabelContext.textAlign = 'center';
+    robotLabelContext.textBaseline = 'middle';
+    robotLabelContext.font = 'bold 76px "Noto Sans TC", "PingFang TC", sans-serif';
+    robotLabelContext.fillText('GP8 手臂', 512, 150, 1000);
+    const robotLabelTexture = new THREE.CanvasTexture(robotLabelCanvas);
+    robotLabelTexture.colorSpace = THREE.SRGBColorSpace;
+    const robotLabel = new THREE.Mesh(
+      new THREE.PlaneGeometry(.3, .09),
+      new THREE.MeshBasicMaterial({ map: robotLabelTexture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+    );
+    // Robot base rear (robot -X, 137 mm) faces east (+Z); label sits just outside it.
+    robotLabel.position.set(0, .1, .145);
+    robotArm.add(robotLabel);
+
+    // Joint panel: one slider per axis, clamped to the xacro soft limits (degrees).
+    const jointList = document.querySelector('#joint-list');
+    const jointValues = GP8_JOINTS.map(() => 0);
+    function setJoint(i, deg) {
+      const J = GP8_JOINTS[i];
+      const v = Math.min(J.hi, Math.max(J.lo, Number(deg) || 0));
+      jointValues[i] = v;
+      robotFrames[i + 1].quaternion.setFromAxisAngle(new THREE.Vector3(...J.a), THREE.MathUtils.degToRad(v));
+      const row = jointList.children[i];
+      row.querySelector('input[type=range]').value = v;
+      row.querySelector('input[type=number]').value = v;
+    }
+    GP8_JOINTS.forEach((J, i) => {
+      const row = document.createElement('label');
+      row.className = 'joint';
+      row.innerHTML = `<span class="tag">${J.tag}</span>
+        <input type="range" min="${J.lo}" max="${J.hi}" step="1" value="0" aria-label="${J.tag} 軸角度">
+        <input type="number" min="${J.lo}" max="${J.hi}" step="1" value="0" aria-label="${J.tag} 軸角度數值">
+        <span class="range">${J.lo}° ~ ${J.hi}°</span>`;
+      row.querySelector('input[type=range]').addEventListener('input', e => setJoint(i, e.target.value));
+      row.querySelector('input[type=number]').addEventListener('change', e => setJoint(i, e.target.value));
+      jointList.appendChild(row);
+    });
+    document.querySelector('#joint-zero').addEventListener('click', () => GP8_JOINTS.forEach((_, i) => setJoint(i, 0)));
 
     function animate() {
       requestAnimationFrame(animate);
