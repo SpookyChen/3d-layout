@@ -67,6 +67,7 @@
       <span>咖啡機（置於櫃體 1 上方）</span><span>40 × 60 × 70 cm</span>
       <span>封膜機（咖啡機左側）</span><span>30 × 50 × 60 cm</span>
       <span>杯蓋機（置於櫃體 3 上方）</span><span>45 × 65 × 80 cm</span>
+      <span>杯架（櫃體 2 上，貼齊北緣）</span><span>15 × 60 × 60 cm</span>
       <span>GP8 手臂（櫃體 7 上方，朝西）</span><span>臂展約 72.7 cm</span>
     </div>
     </div>
@@ -416,6 +417,43 @@
     sealingMachine.add(sealingLabel);
     sealingMachine.position.set(.35, .8, -.3);
     scene.add(sealingMachine);
+
+    // Cup rack 15 × 60 × 60 cm (x × z × h) on cabinet 2, flush with its north edge (x = 0), centred across its depth.
+    const cupRack = new THREE.Group();
+    const cupRackBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.15, .6, .6),
+      new THREE.MeshStandardMaterial({ color: 0xc9b28c, roughness: .7 })
+    );
+    cupRackBody.position.y = .3;
+    cupRackBody.castShadow = true;
+    cupRackBody.receiveShadow = true;
+    cupRack.add(cupRackBody);
+    const cupRackEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(cupRackBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    cupRackEdges.position.copy(cupRackBody.position);
+    cupRack.add(cupRackEdges);
+    {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#111820';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 150px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.fillText('杯架', 256, 150, 500);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(.14, .082),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      label.position.set(0, .45, .303);
+      cupRack.add(label);
+    }
+    cupRack.position.set(-.075, .8, .05);
+    scene.add(cupRack);
 
     // Cup-lid machine sits on cabinet 3. Its 65 cm side runs left-to-right,
     // flush with the cabinet's left edge and projecting 5 cm on the right.

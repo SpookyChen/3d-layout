@@ -77,8 +77,9 @@
       <span>咖啡機（櫃體 4 上）</span><span>40 × 60 × 70 cm</span>
       <span>封膜機（櫃體 4 上，咖啡機西側）</span><span>30 × 50 × 60 cm</span>
       <span>杯蓋機（櫃體 3 上）</span><span>45 × 65 × 80 cm</span>
+      <span>杯架（櫃體 1 上，貼齊北緣）</span><span>15 × 60 × 60 cm</span>
       <span>GP8 手臂（櫃體 7 上方，朝北）</span><span>臂展約 72.7 cm</span>
-      <span>矮牆（內尺寸，南牆東側開口 85 cm；橘色 1/4 圓為門開啟範圍，鉸鏈在東側、向內開；綠色虛線框為沿東牆 50 cm 走道）</span><span>南北 340 × 東西 295 × 高 20 cm</span>
+      <span>矮牆（內尺寸，南牆東側開口 85 cm；橘色 1/4 圓為門開啟範圍，鉸鏈在東側、向內開；綠色虛線框為沿東牆、北牆 50 cm 走道）</span><span>南北 340 × 東西 295 × 高 20 cm</span>
     </div>
     </div>
     <div class="actions">
@@ -280,32 +281,47 @@
       doorGroup.add(area, arcLine, leaf, leafBox);
       wallGroup.add(doorGroup);
     }
-    // Walkway: a 50 cm strip on the floor from the south opening along the inner face of the
-    // east wall up to the north wall, showing where people walk.
-    WALL.walk = { width: .50 };
-    WALL.walk.x0 = WALL.x0; WALL.walk.x1 = WALL.x1;
-    WALL.walk.z1 = WALL.z1; WALL.walk.z0 = WALL.z1 - WALL.walk.width;
+    // Walkway: 50 cm strips on the floor along the inner faces of the east wall (from the south
+    // opening up to the north wall) and of the north wall (from the east corner to the west wall),
+    // forming an L. Chevrons show the walking direction: north along the east wall, then west.
+    WALL.walkWidth = .50;
     {
-      const { x0, x1, z0, z1 } = WALL.walk, y = .002;
-      const strip = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0),
-        new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false }));
-      strip.rotation.x = -Math.PI / 2;
-      strip.position.set((x0 + x1) / 2, y, (z0 + z1) / 2);
-      strip.renderOrder = 1;
-      const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
-        new THREE.Vector3(x0, y, z0), new THREE.Vector3(x1, y, z0), new THREE.Vector3(x1, y, z1), new THREE.Vector3(x0, y, z1),
-      ]), new THREE.LineDashedMaterial({ color: 0x15803d, dashSize: .08, gapSize: .05 }));
-      outline.computeLineDistances();
-      // Chevrons pointing north (into the cell) along the centre line.
-      const zc = (z0 + z1) / 2, hw = (z1 - z0) * .3, chevronMat = new THREE.LineBasicMaterial({ color: 0x15803d });
+      const w = WALL.walkWidth, { x0, x1, z0, z1 } = WALL;
+      WALL.walks = [
+        { name: '東側', x0, x1, z0: z1 - w, z1, dir: [1, 0] },          // along the east wall, toward north
+        { name: '北側', x0: x1 - w, x1, z0, z1: z1 - w, dir: [0, -1] }, // along the north wall, toward west
+      ];
+    }
+    {
+      const y = .002, w = WALL.walkWidth, { x0, x1, z0, z1 } = WALL;
       const walkGroup = new THREE.Group();
       walkGroup.name = '走道';
-      walkGroup.add(strip, outline);
-      for (let x = x0 + .35; x < x1 - .1; x += .5) {
-        walkGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(x - .12, y, zc - hw), new THREE.Vector3(x, y, zc), new THREE.Vector3(x - .12, y, zc + hw),
-        ]), chevronMat));
+      const fillMat = new THREE.MeshBasicMaterial({ color: 0x16a34a, transparent: true, opacity: .18, side: THREE.DoubleSide, depthWrite: false });
+      const chevronMat = new THREE.LineBasicMaterial({ color: 0x15803d });
+      const v = (x, z) => new THREE.Vector3(x, y, z);
+      for (const r of WALL.walks) {
+        const strip = new THREE.Mesh(new THREE.PlaneGeometry(r.x1 - r.x0, r.z1 - r.z0), fillMat);
+        strip.rotation.x = -Math.PI / 2;
+        strip.position.set((r.x0 + r.x1) / 2, y, (r.z0 + r.z1) / 2);
+        strip.renderOrder = 1;
+        walkGroup.add(strip);
+        // Chevrons along the strip's centre line, pointing in its walking direction.
+        const [dx, dz] = r.dir, along = dx ? [r.x0, r.x1] : [r.z0, r.z1];
+        const across = dx ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2, hw = w * .3;
+        const sign = dx || dz;
+        for (let t = along[0] + .35; t < along[1] - .1; t += .5) {
+          const tip = sign > 0 ? t : along[0] + along[1] - t;
+          const back = tip - sign * .12;
+          const pts = dx ? [v(back, across - hw), v(tip, across), v(back, across + hw)]
+                         : [v(across - hw, back), v(across, tip), v(across + hw, back)];
+          walkGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), chevronMat));
+        }
       }
+      const outline = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints([
+        v(x0, z1 - w), v(x1 - w, z1 - w), v(x1 - w, z0), v(x1, z0), v(x1, z1), v(x0, z1),
+      ]), new THREE.LineDashedMaterial({ color: 0x15803d, dashSize: .08, gapSize: .05 }));
+      outline.computeLineDistances();
+      walkGroup.add(outline);
       wallGroup.add(walkGroup);
     }
     wallGroup.traverse(o => { o.userData.noPick = true; });
@@ -554,6 +570,43 @@
     sealingMachine.rotation.y = -Math.PI / 2;
     scene.add(sealingMachine);
 
+    // Cup rack 15 × 60 × 60 cm (x × z × h) on cabinet 1, flush with its north edge (x = 1.8).
+    const cupRack = new THREE.Group();
+    const cupRackBody = new THREE.Mesh(
+      new THREE.BoxGeometry(.15, .6, .6),
+      new THREE.MeshStandardMaterial({ color: 0xc9b28c, roughness: .7 })
+    );
+    cupRackBody.position.y = .3;
+    cupRackBody.castShadow = true;
+    cupRackBody.receiveShadow = true;
+    cupRack.add(cupRackBody);
+    const cupRackEdges = new THREE.LineSegments(
+      new THREE.EdgesGeometry(cupRackBody.geometry),
+      new THREE.LineBasicMaterial({ color: 0x111820 })
+    );
+    cupRackEdges.position.copy(cupRackBody.position);
+    cupRack.add(cupRackEdges);
+    {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512; canvas.height = 300;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#111820';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = 'bold 150px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.fillText('杯架', 256, 150, 500);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const label = new THREE.Mesh(
+        new THREE.PlaneGeometry(.14, .082),
+        new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide })
+      );
+      label.position.set(0, .45, .303);
+      cupRack.add(label);
+    }
+    cupRack.position.set(1.725, .8, 1.8);
+    scene.add(cupRack);
+
     // Cup-lid machine sits on cabinet 3. Its 65 cm side runs left-to-right,
     // flush with the cabinet's left edge and projecting 5 cm on the right.
     // It is positioned 10 cm away from cabinet 2 along the room depth.
@@ -772,11 +825,12 @@
 
     const equipment = [
       { name: '冰淇淋機', obj: iceCreamMachine, w: .3, d: .8 },
-      { name: '落杯機', obj: cupDropMachine, w: .9, d: .4 },
+      { name: '落杯機', obj: cupDropMachine, w: .9, d: .4, front: 1 },
       { name: '製冰機', obj: iceMaker, w: .6, d: .55 },
       { name: '咖啡機', obj: coffeeMachine, w: .4, d: .6 },
       { name: '封膜機', obj: sealingMachine, w: .3, d: .5 },
-      { name: '杯蓋機', obj: cupLidMachine, w: .65, d: .45 },
+      { name: '杯蓋機', obj: cupLidMachine, w: .65, d: .45, front: -1 },
+      { name: '杯架', obj: cupRack, w: .15, d: .6, front: 1 },
     ];
     const equipmentByName = Object.fromEntries(equipment.map(e => [e.name, e]));
     for (const e of equipment) {
@@ -786,6 +840,51 @@
       e.obj.userData.item = e;
     }
     const allItems = [...cabinets, ...equipment];
+
+    // Arrow on top of each equipment box pointing at the face that should face the robot arm.
+    // By default that is the labelled face (local +Z); `front` in the equipment list turns it by
+    // clockwise quarter turns (top view) relative to the box, e.g. 1 = CW 90°, -1 = CCW 90°. Green when that face is the one turned toward
+    // the GP8 base, orange otherwise.
+    const ARROW_OK = 0x16a34a, ARROW_BAD = 0xea580c;
+    for (const e of equipment) {
+      const h = e.body.geometry.parameters.height, top = e.body.position.y + h / 2 + .004;
+      e.front = e.front || 0;
+      const [aw, ad] = e.front % 2 ? [e.d, e.w] : [e.w, e.d];   // box size across / along the arrow
+      const len = Math.min(ad * .7, .42), half = Math.min(aw * .3, .14), head = Math.min(len * .45, .16);
+      const shaft = half * .38;
+      const shape = new THREE.Shape();
+      // Drawn in the XY plane with +Y as the pointing direction, then laid flat so +Y → local +Z.
+      shape.moveTo(-shaft, -len / 2);
+      shape.lineTo(shaft, -len / 2);
+      shape.lineTo(shaft, len / 2 - head);
+      shape.lineTo(half, len / 2 - head);
+      shape.lineTo(0, len / 2);
+      shape.lineTo(-half, len / 2 - head);
+      shape.lineTo(-shaft, len / 2 - head);
+      shape.closePath();
+      const arrow = new THREE.Mesh(new THREE.ShapeGeometry(shape),
+        new THREE.MeshBasicMaterial({ color: ARROW_OK, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+      arrow.rotation.x = Math.PI / 2;   // shape +Y → local +Z, facing up
+      arrow.renderOrder = 3;
+      const pivot = new THREE.Group();
+      pivot.position.set(0, top, 0);
+      pivot.rotation.y = -e.front * HALF_PI;
+      pivot.add(arrow);
+      e.obj.add(pivot);
+      e.arrow = arrow;
+    }
+    const _front = new THREE.Vector3(), _toRobot = new THREE.Vector3(), _ec = new THREE.Vector3();
+    // True when the box's front face is, of its four side faces, the one turned most toward the robot base.
+    function facesRobot(e) {
+      e.obj.updateWorldMatrix(true, false);
+      e.obj.getWorldPosition(_ec);
+      robotArm.getWorldPosition(_toRobot).sub(_ec).setY(0);
+      _front.set(0, 0, 1).applyAxisAngle(THREE.Object3D.DEFAULT_UP, -e.front * HALF_PI)
+        .transformDirection(e.obj.matrixWorld).setY(0).normalize();
+      if (_toRobot.lengthSq() < 1e-8) return true;
+      _toRobot.normalize();
+      return _front.dot(_toRobot) >= Math.SQRT1_2 - 1e-6;
+    }
 
     // World pose (centre x/z in metres, clockwise quarter turns) of any item.
     const _p = new THREE.Vector3(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _e = new THREE.Euler();
@@ -849,7 +948,8 @@
 
     const inWalkway = item => {
       if (item.kind === 'cabinet' ? !item.group.visible : !item.obj.visible) return false;
-      return overlaps(footprint(item), WALL.walk);
+      const f = footprint(item);
+      return WALL.walks.some(r => overlaps(f, r));
     };
 
     function refresh() {
@@ -859,6 +959,7 @@
         item.body.material.emissive.set(item === selected ? 0x2563eb : bad ? 0xd92d20 : 0x000000);
         item.body.material.emissiveIntensity = item === selected ? .22 : bad ? .2 : 0;
       }
+      for (const e of equipment) e.arrow.material.color.set(facesRobot(e) ? ARROW_OK : ARROW_BAD);
       rotCw.disabled = rotCcw.disabled = !selected;
       if (!selected) { editSel.textContent = '點選櫃體或設備以移動或旋轉'; editSel.classList.remove('warn'); return; }
       const p = pose(selected), f = footprint(selected, p);
@@ -869,6 +970,7 @@
       if (selected.kind === 'equipment') {
         where = selected.cabinet ? `　放在${selected.cabinet.name}上` : '';
         if (!selected.cabinet) warns.push('中心不在任何櫃體上');
+        if (!facesRobot(selected)) warns.push('正面（箭頭）未朝向手臂');
       }
       editSel.textContent = `${selected.name}　中心 (${p.x.toFixed(3)}, ${p.z.toFixed(3)}) m　順時針 ${p.turns * 90}°　佔地 南北 ${Math.round(f.sx * 100)} × 東西 ${Math.round(f.sz * 100)} cm${where}` + (warns.length ? `　⚠ ${warns.join('、')}` : '');
       editSel.classList.toggle('warn', warns.length > 0);
