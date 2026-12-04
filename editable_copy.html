@@ -107,6 +107,7 @@
     <div class="actions">
       <button id="rot-cw" disabled title="順時針轉 90°（R）">↻ 順時針 90°</button>
       <button id="rot-ccw" disabled title="逆時針轉 90°（Shift+R）">↺ 逆時針 90°</button>
+      <button id="undo" disabled title="回到上一步（⌘Z／Ctrl+Z）">↶ 上一步</button>
     </div>
     <div class="edit-body" id="edit-body">
       <div class="actions">
@@ -115,7 +116,7 @@
         <button id="layout-reset">還原預設</button>
         <input type="file" id="layout-file" accept=".json,application/json" hidden>
       </div>
-      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
+      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。按「上一步」或 ⌘Z／Ctrl+Z 可回到前一個步驟。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
     </div>
     <p class="edit-status" id="edit-status"></p>
   </aside>
@@ -1183,6 +1184,7 @@
       const item = pickItem();
       drag = { start: [e.clientX, e.clientY], item, moved: false };
       if (!item) return;
+      drag.before = layoutData();   // undo snapshot, kept only if the item actually moves
       controls.enabled = false;
       renderer.domElement.setPointerCapture(e.pointerId);
       dragPlane.constant = item.kind === 'equipment' ? -.8 : 0;
@@ -1208,7 +1210,7 @@
       if (drag.item) {
         controls.enabled = true;
         if (renderer.domElement.hasPointerCapture(e.pointerId)) renderer.domElement.releasePointerCapture(e.pointerId);
-        if (drag.moved) save();
+        if (drag.moved) { pushUndo(drag.before); save(); }
       } else if (!drag.moved) {
         selected = null;   // plain click on empty space clears the selection
         refresh();
@@ -1218,8 +1220,36 @@
     renderer.domElement.addEventListener('pointerup', endDrag);
     renderer.domElement.addEventListener('pointercancel', endDrag);
 
+    // Undo: snapshots of the whole layout taken before each change (move, rotate, load file,
+    // reset); "上一步" / ⌘Z / Ctrl+Z restores the latest one. Kept for this page session only.
+    const undoStack = [], UNDO_MAX = 50;
+    const undoBtn = document.querySelector('#undo');
+    function updateUndo() {
+      undoBtn.disabled = !undoStack.length;
+      undoBtn.textContent = undoStack.length ? `↶ 上一步（${undoStack.length}）` : '↶ 上一步';
+    }
+    function pushUndo(snapshot = layoutData()) {
+      undoStack.push(snapshot);
+      if (undoStack.length > UNDO_MAX) undoStack.shift();
+      updateUndo();
+    }
+    function undo() {
+      const snapshot = undoStack.pop();
+      if (!snapshot) return;
+      applyLayout(snapshot);
+      if (selected && !(selected.kind === 'cabinet' ? selected.group.visible : selected.obj.visible)) selected = null;
+      refresh(); save();
+      updateUndo();
+      const msg = `已回到上一步（還可再回 ${undoStack.length} 步）`;
+      editStatus.textContent = msg;
+      fileSaving.then(() => { editStatus.textContent = `${msg}${fileNote}`; });
+    }
+    undoBtn.addEventListener('click', undo);
+    updateUndo();
+
     function rotateSelected(dir) {
       if (!selected) return;
+      pushUndo();
       const p = pose(selected);
       setItem(selected, p.x, p.z, p.turns + dir * (selected.kind === 'cabinet' ? selected.q : 1));
       refresh();
@@ -1229,6 +1259,8 @@
     rotCcw.addEventListener('click', () => rotateSelected(-1));
     addEventListener('keydown', e => {
       if (e.target.closest && e.target.closest('input, textarea')) return;
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') rotateSelected(e.shiftKey ? -1 : 1);
       if (e.key === 'Escape') { selected = null; refresh(); }
     });
@@ -1248,7 +1280,9 @@
       const file = fileInput.files[0];
       if (!file) return;
       try {
-        const n = applyLayout(JSON.parse(await file.text()));
+        const data = JSON.parse(await file.text()), before = layoutData();
+        const n = applyLayout(data);
+        pushUndo(before);
         refresh(); save();
         editStatus.textContent = `已載入 ${file.name}（${n} 個項目）`;
       } catch (err) {
@@ -1257,7 +1291,8 @@
       fileInput.value = '';
     });
     document.querySelector('#layout-reset').addEventListener('click', () => {
-      if (!confirm(`還原成預設配置？此瀏覽器存的配置會被清除，${LAYOUT_FILE} 也會改寫成預設值（舊檔留成 .bak）。`)) return;
+      if (!confirm(`還原成預設配置？此瀏覽器存的配置會被清除，${LAYOUT_FILE} 也會改寫成預設值（舊檔留成 .bak）。可用「上一步」復原。`)) return;
+      pushUndo();
       for (const c of cabinets) { setCabinet(c, c.defaults.x, c.defaults.z, c.defaults.turns); c.group.visible = c.visible !== false; }
       scene.updateMatrixWorld(true);
       for (const e of equipment) setEquipment(e, e.defaults.x, e.defaults.z, e.defaults.turns);
