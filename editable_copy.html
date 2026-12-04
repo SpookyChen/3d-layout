@@ -41,6 +41,7 @@
     .edit-sel { margin: 8px 0 0; color: #3b4654; line-height: 1.5; font-variant-numeric: tabular-nums; }
     .edit-sel.warn { color: #b42318; }
     .edit-panel .actions { flex-wrap: wrap; margin-top: 10px; }
+    .edit-panel button[aria-pressed="true"] { background: #1d6fd6; border-color: #1d6fd6; color: #fff; }
     .edit-panel button:disabled { opacity: .45; cursor: default; background: #fff; }
     .edit-panel.collapsed .edit-body { display: none; }
     .edit-status { margin: 8px 0 0; color: #647181; font-size: 11px; line-height: 1.5; }
@@ -108,6 +109,7 @@
       <button id="rot-cw" disabled title="順時針轉 90°（R）">↻ 順時針 90°</button>
       <button id="rot-ccw" disabled title="逆時針轉 90°（Shift+R）">↺ 逆時針 90°</button>
       <button id="undo" disabled title="回到上一步（⌘Z／Ctrl+Z）">↶ 上一步</button>
+      <button id="measure" aria-pressed="false" title="量測兩點距離（M）">📏 量測</button>
     </div>
     <div class="edit-body" id="edit-body">
       <div class="actions">
@@ -116,7 +118,7 @@
         <button id="layout-reset">還原預設</button>
         <input type="file" id="layout-file" accept=".json,application/json" hidden>
       </div>
-      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。按「上一步」或 ⌘Z／Ctrl+Z 可回到前一個步驟。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
+      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。按「上一步」或 ⌘Z／Ctrl+Z 可回到前一個步驟。按「📏 量測」或 M 鍵後，點兩個點可量出實際距離。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
     </div>
     <p class="edit-status" id="edit-status"></p>
   </aside>
@@ -994,6 +996,8 @@
     const rotCw = document.querySelector('#rot-cw');
     const rotCcw = document.querySelector('#rot-ccw');
     let selected = null;
+    // Measure mode: click two points to show their distance (see the measure block below).
+    const measure = { on: false, pts: [], text: '' };
 
     const outsideWall = item => {
       if (item.kind !== 'cabinet' || !item.group.visible) return false;
@@ -1019,6 +1023,7 @@
       const stepDeg = selected && selected.kind === 'cabinet' ? selected.rotStep ?? 90 : 90;
       rotCw.textContent = `↻ 順時針 ${stepDeg}°`; rotCcw.textContent = `↺ 逆時針 ${stepDeg}°`;
       rotCw.title = `順時針轉 ${stepDeg}°（R）`; rotCcw.title = `逆時針轉 ${stepDeg}°（Shift+R）`;
+      if (measure.on) { editSel.textContent = measure.text; editSel.classList.remove('warn'); return; }
       if (!selected) { editSel.textContent = '點選櫃體或設備以移動或旋轉'; editSel.classList.remove('warn'); return; }
       const p = pose(selected), f = footprint(selected, p);
       const warns = overlapping(selected).map(o => `與${o.name}重疊`);
@@ -1180,6 +1185,7 @@
     }
     renderer.domElement.addEventListener('pointerdown', e => {
       if (e.button !== 0) return;
+      if (measure.on) { drag = { start: [e.clientX, e.clientY], item: null, moved: false, measure: true }; return; }
       setPointer(e);
       const item = pickItem();
       drag = { start: [e.clientX, e.clientY], item, moved: false };
@@ -1207,6 +1213,11 @@
     });
     function endDrag(e) {
       if (!drag) return;
+      if (drag.measure) {   // a click (not an orbit drag) in measure mode places a point
+        if (!drag.moved) measureClick(e);
+        drag = null;
+        return;
+      }
       if (drag.item) {
         controls.enabled = true;
         if (renderer.domElement.hasPointerCapture(e.pointerId)) renderer.domElement.releasePointerCapture(e.pointerId);
@@ -1247,6 +1258,100 @@
     undoBtn.addEventListener('click', undo);
     updateUndo();
 
+    // Measure: in measure mode a click picks a point on any solid surface (floor, walls, cabinets,
+    // equipment, arm); two points show a line and their distance. Points on a box snap to its
+    // nearest corner within 4 cm (hold Shift for no snapping). A third click starts over.
+    const measureGroup = new THREE.Group();
+    scene.add(measureGroup);
+    const measureBtn = document.querySelector('#measure');
+    const MEASURE_SNAP = .04;
+    const isUnder = (o, root) => { for (let a = o; a; a = a.parent) if (a === root) return true; return false; };
+    const isShown = o => { for (let a = o; a; a = a.parent) if (!a.visible) return false; return true; };
+    function measurePick(e) {
+      setPointer(e);
+      for (const h of raycaster.intersectObjects(scene.children, true)) {
+        const o = h.object, m = o.material, type = o.geometry && o.geometry.type;
+        if (!o.isMesh || isUnder(o, measureGroup) || isUnder(o, reachGroup) || !isShown(o)) continue;
+        if (m.transparent && m.opacity < .6) continue;                                   // walkway, door swing, shells
+        if (type === 'ShapeGeometry' || (type === 'PlaneGeometry' && m.map && o.parent !== scene)) continue;   // arrows, labels
+        const p = h.point.clone();
+        if (!e.shiftKey && type === 'BoxGeometry') {
+          if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+          const b = o.geometry.boundingBox;
+          let best = MEASURE_SNAP, snap = null;
+          for (const x of [b.min.x, b.max.x]) for (const y of [b.min.y, b.max.y]) for (const z of [b.min.z, b.max.z]) {
+            const c = new THREE.Vector3(x, y, z).applyMatrix4(o.matrixWorld), d = c.distanceTo(p);
+            if (d < best) { best = d; snap = c; }
+          }
+          if (snap) p.copy(snap);
+        }
+        return p;
+      }
+      return null;
+    }
+    function measureLabel(text) {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      const font = 'bold 64px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.font = font;
+      canvas.width = Math.ceil(ctx.measureText(text).width) + 40; canvas.height = 96;
+      ctx.font = font;
+      ctx.fillStyle = 'rgba(185,28,28,.92)';
+      ctx.beginPath(); ctx.roundRect(0, 0, canvas.width, canvas.height, 22); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, canvas.width / 2, 50);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: texture, depthTest: false }));
+      sprite.scale.set(.09 * canvas.width / canvas.height, .09, 1);
+      sprite.renderOrder = 12;
+      return sprite;
+    }
+    function drawMeasure() {
+      measureGroup.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) { o.material.map?.dispose(); o.material.dispose(); } });
+      measureGroup.clear();
+      for (const p of measure.pts) {
+        const dot = new THREE.Mesh(new THREE.SphereGeometry(.012, 16, 12), new THREE.MeshBasicMaterial({ color: 0xdc2626, depthTest: false }));
+        dot.position.copy(p);
+        dot.renderOrder = 11;
+        measureGroup.add(dot);
+      }
+      if (measure.pts.length === 2) {
+        const [a, b] = measure.pts;
+        const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints([a, b]), new THREE.LineBasicMaterial({ color: 0xdc2626, depthTest: false }));
+        line.renderOrder = 11;
+        const label = measureLabel(`${(a.distanceTo(b) * 100).toFixed(1)} cm`);
+        label.position.copy(a).add(b).multiplyScalar(.5).add(new THREE.Vector3(0, .06, 0));
+        measureGroup.add(line, label);
+      }
+    }
+    const cm = v => (v * 100).toFixed(1);
+    function measureClick(e) {
+      const p = measurePick(e);
+      if (!p) return;
+      if (measure.pts.length >= 2) measure.pts = [];
+      measure.pts.push(p);
+      if (measure.pts.length === 1) {
+        measure.text = `量測：第一點 (${p.x.toFixed(3)}, ${p.z.toFixed(3)}) m，高 ${cm(p.y)} cm；再點第二點`;
+      } else {
+        const [a, b] = measure.pts, dx = Math.abs(b.x - a.x), dy = Math.abs(b.y - a.y), dz = Math.abs(b.z - a.z);
+        measure.text = `距離 ${cm(a.distanceTo(b))} cm　（南北 ${cm(dx)}、東西 ${cm(dz)}、高差 ${cm(dy)} cm；水平 ${cm(Math.hypot(dx, dz))} cm）　再點一下重新量測`;
+      }
+      drawMeasure();
+      refresh();
+    }
+    function setMeasure(on) {
+      measure.on = on;
+      measure.pts = [];
+      measure.text = '量測：點第一點（靠近方塊角落 4 cm 內會吸附，按住 Shift 不吸附；Esc 或 M 結束）';
+      drawMeasure();
+      measureBtn.setAttribute('aria-pressed', String(on));
+      renderer.domElement.style.cursor = on ? 'crosshair' : '';
+      if (on) selected = null;
+      refresh();
+    }
+    measureBtn.addEventListener('click', () => setMeasure(!measure.on));
+
     function rotateSelected(dir) {
       if (!selected) return;
       pushUndo();
@@ -1262,7 +1367,8 @@
       if ((e.metaKey || e.ctrlKey) && !e.shiftKey && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); undo(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === 'r' || e.key === 'R') rotateSelected(e.shiftKey ? -1 : 1);
-      if (e.key === 'Escape') { selected = null; refresh(); }
+      if (e.key === 'm' || e.key === 'M') { setMeasure(!measure.on); return; }
+      if (e.key === 'Escape') { if (measure.on) setMeasure(false); selected = null; refresh(); }
     });
 
     document.querySelector('#layout-export').addEventListener('click', () => {
