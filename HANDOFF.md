@@ -41,6 +41,17 @@ http://localhost:8000/comparison.html
 
 `editable_copy.html` 以 http(s) 開啟時改用專案內的 Three.js 0.170（`vendor/three/`，只有 `build/three.module.js` 與 `examples/jsm/controls/OrbitControls.js`，MIT 授權），不需要網路；以 `file://` 開啟時仍用 CDN（瀏覽器不允許 `file://` 載入本機模組）。importmap 由 `<head>` 內一小段 script 依 `location.protocol` 產生。要用其他 addon 時，要把檔案一起放進 `vendor/three/examples/jsm/` 並加進 `sw.js` 的 `SHELL` 清單。`index.html`、`comparison.html` 仍只用 CDN。
 
+## 雲端版（GitHub Pages）
+
+專案放在公開 repo <https://github.com/SpookyChen/3d-layout>（`master` 分支根目錄，有 `.nojekyll`），以 GitHub Pages 發佈：
+
+- 編輯器：<https://spookychen.github.io/3d-layout/editable_copy.html>
+- 基準場景：<https://spookychen.github.io/3d-layout/>（`index.html`）、比較：`…/comparison.html`
+
+`git push` 到 `master` 後約一分鐘自動更新（`gh api repos/SpookyChen/3d-layout/pages --jq .status` 看建置狀態）。repo 是公開的，所有檔案（配置、STL、DXF、本文件）任何人都看得到。
+
+雲端版是靜態網站，不能寫回 `cabinet_layout.json`：頁面偵測到 `github.io`（或伺服器對 PUT 回 403/404/405/501）就不再嘗試寫檔，配置只存在該瀏覽器的 `localStorage`，狀態列提示用「匯出配置檔」備份。開啟時讀的 `cabinet_layout.json` 是 repo 裡 commit 的那份（規則同「重新開啟時載入哪一份配置」）。iPhone 用 Safari 開編輯器網址並「加入主畫面」，即可離線使用（https 下 service worker 才會啟用）。
+
 ## iPhone（網頁版 / PWA）
 
 `editable_copy.html` 可以在 iPhone Safari 執行，也可以「加入主畫面」當成 App 開啟（全螢幕、自己的圖示）。

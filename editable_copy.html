@@ -1160,12 +1160,18 @@
     const DEFAULTS_SAVED_AT = Date.parse('2026-12-03T08:45:37.651Z');
     const canUseFile = location.protocol === 'http:' || location.protocol === 'https:';
     let fileSaving = Promise.resolve(), fileNote = '';
+    // Static hosting (the GitHub Pages copy, plain http.server) cannot take the PUT: the layout then
+    // lives only in this browser's storage, and 匯出配置檔 is the way to keep or move it.
+    const READ_ONLY_NOTE = '（雲端版只存在這個瀏覽器；用「匯出配置檔」備份或帶到別台裝置）';
+    let fileReadOnly = location.hostname.endsWith('github.io');
     function saveFile(data) {
       if (!canUseFile) { fileNote = '（file:// 開啟無法寫檔，請用 tools/serve.py 開啟）'; return Promise.resolve(false); }
+      if (fileReadOnly) { fileNote = READ_ONLY_NOTE; return Promise.resolve(false); }
       fileSaving = fileSaving.then(() => fetch(LAYOUT_FILE, {
         method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data),
       })).then(r => {
-        fileNote = r.ok ? `，並寫入 ${LAYOUT_FILE}` : '（此伺服器不支援寫檔，請用 tools/serve.py 開啟）';
+        if (!r.ok && [403, 404, 405, 501].includes(r.status)) fileReadOnly = true;   // static host: stop trying
+        fileNote = r.ok ? `，並寫入 ${LAYOUT_FILE}` : fileReadOnly ? READ_ONLY_NOTE : `（寫入 ${LAYOUT_FILE} 失敗）`;
         return r.ok;
       }, () => { fileNote = `（寫入 ${LAYOUT_FILE} 失敗）`; return false; });
       return fileSaving;
