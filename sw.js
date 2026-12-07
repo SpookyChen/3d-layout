@@ -3,7 +3,7 @@
 // reachable and the editor still opens offline. cabinet_layout.json is never cached (it is the
 // shared auto-save file; offline the page falls back to the layout saved in the browser).
 // Bump VERSION when the list below changes.
-const VERSION = 'layout-pwa-v1';
+const VERSION = 'layout-pwa-v2';
 const SHELL = [
   'editable_copy.html',
   'manifest.webmanifest',
@@ -34,7 +34,8 @@ self.addEventListener('fetch', e => {
     const cache = await caches.open(VERSION);
     try {
       const timeout = new Promise((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000));
-      const res = await Promise.race([fetch(req), timeout]);
+      // no-cache: revalidate with the server, so a new push shows up at once (GitHub Pages sends max-age=600)
+      const res = await Promise.race([fetch(req, { cache: 'no-cache' }), timeout]);
       if (res.ok) cache.put(req, res.clone());
       return res;
     } catch (err) {
