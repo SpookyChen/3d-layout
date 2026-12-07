@@ -39,6 +39,34 @@ http://localhost:8000/comparison.html
 
 停止時，在終端機按 `Control+C`。兩個 iframe 場景可各自旋轉、縮放。
 
+`editable_copy.html` 以 http(s) 開啟時改用專案內的 Three.js 0.170（`vendor/three/`，只有 `build/three.module.js` 與 `examples/jsm/controls/OrbitControls.js`，MIT 授權），不需要網路；以 `file://` 開啟時仍用 CDN（瀏覽器不允許 `file://` 載入本機模組）。importmap 由 `<head>` 內一小段 script 依 `location.protocol` 產生。要用其他 addon 時，要把檔案一起放進 `vendor/three/examples/jsm/` 並加進 `sw.js` 的 `SHELL` 清單。`index.html`、`comparison.html` 仍只用 CDN。
+
+## iPhone（網頁版 / PWA）
+
+`editable_copy.html` 可以在 iPhone Safari 執行，也可以「加入主畫面」當成 App 開啟（全螢幕、自己的圖示）。
+
+1. Mac 與 iPhone 連同一個 Wi‑Fi，在 Mac 上執行：
+
+   ```bash
+   python3 tools/serve.py --lan
+   ```
+
+   終端機會印出 `http://<Mac 的 IP>:8000/editable_copy.html`，用 iPhone Safari 開這個網址（第一次 macOS 防火牆可能會問是否允許 Python 接受連線）。`--lan` 讓同一網路上的任何人都能開頁面並改寫 `cabinet_layout.json`（舊檔留成 `.bak`），只在信任的網路使用；不加 `--lan` 時仍只聽 127.0.0.1。
+2. Safari 分享按鈕 →「加入主畫面」。之後從主畫面圖示開啟。
+3. 這樣連線時，iPhone 上的修改也會自動寫回 Mac 上的 `cabinet_layout.json`，Mac 與 iPhone 開啟時都套用較新的一份。
+
+離線使用：`sw.js`（service worker）會快取頁面、Three.js、GP8 網格與圖示，沒有網路也能開；但 iOS 只在 **https**（或 localhost）下啟用 service worker，所以用 `--lan` 的 `http://192.168…` 開時沒有離線快取，Mac 的伺服器要開著。要離線使用，需把整個資料夾放到 https 網站（例如 GitHub Pages）後從那裡加入主畫面；在那種靜態網站上不能寫回檔案，配置只存在 iPhone 的瀏覽器，用「匯出配置檔」帶回電腦。`sw.js` 採網路優先、失敗才用快取，`cabinet_layout.json` 不快取；新增需快取的檔案時加進 `SHELL` 並改 `VERSION`。
+
+觸控操作（`(pointer: coarse)` 時才顯示的按鈕與說明，桌面版不變）：
+
+- 單指拖曳旋轉視角、雙指縮放平移。**先點一下選取**櫃體或設備，再拖曳它才會移動；拖曳未選取的東西只會轉視角（避免手機上誤移）。拖曳中放上第二根手指會取消這次移動並還原。點空白處取消選取。
+- 「🧲 吸附」開關取代 Shift：關閉時移動與量測都不吸附。
+- 旋轉、上一步、量測都用面板按鈕（R、⌘Z、M、Esc 的替代）。
+- 「匯出配置檔」在 iPhone 上開啟分享選單（儲存到「檔案」、AirDrop），「載入配置檔」可從「檔案」選 JSON。
+- 窄螢幕（≤ 600 px）時，「GP8 各軸角度」與「配置編輯」兩個下方面板一次只展開一個；預設視角與「俯視配置」會拉遠，讓整個房間塞進直式畫面，俯視時置中在上下面板之間的空間。面板位置避開瀏海與底部橫條（`env(safe-area-inset-*)`）。
+
+PWA 相關檔案：`manifest.webmanifest`（名稱「櫃體配置」、`start_url` 為 `editable_copy.html`）、`icons/icon-180.png`（iOS 主畫面圖示）、`icon-192.png`、`icon-512.png`、`sw.js`。`tools/serve.py` 會以 `application/manifest+json` 送出 manifest，`sw.js` 送 `Cache-Control: no-cache`。
+
 ## 座標與方向
 
 - 場景使用公尺；尺寸清單顯示公分。

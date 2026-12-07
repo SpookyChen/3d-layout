@@ -8,11 +8,18 @@ cabinet_layout.json.bak. Only that one file can be written, the body must be a
 layout JSON (version 1 or 2 with a `cabinets` object), and the server listens on
 127.0.0.1 only.
 
-Usage (from anywhere):  python3 tools/serve.py [port]      # default 8000
+Usage (from anywhere):  python3 tools/serve.py [port]          # default 8000
+                        python3 tools/serve.py --lan [port]    # also reachable from an iPhone
+                                                               # on the same Wi-Fi
+
+--lan listens on all interfaces instead of 127.0.0.1 and prints the address to open on the
+phone. Anyone on that network can then open the pages and write cabinet_layout.json (the
+previous file is kept as .bak), so use it only on a network you trust.
 """
 import http.server
 import json
 import os
+import socket
 import sys
 import tempfile
 
@@ -22,12 +29,18 @@ MAX_BYTES = 256 * 1024
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
+    extensions_map = {**http.server.SimpleHTTPRequestHandler.extensions_map,
+                      ".webmanifest": "application/manifest+json", ".js": "text/javascript"}
+
     def __init__(self, *args, **kwargs):
         super().__init__(*args, directory=ROOT, **kwargs)
 
     def end_headers(self):
-        if self.path.split("?")[0] == "/" + LAYOUT_NAME:
+        path = self.path.split("?")[0]
+        if path == "/" + LAYOUT_NAME:
             self.send_header("Cache-Control", "no-store")
+        elif path == "/sw.js":
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def _reply(self, code, message):
@@ -64,10 +77,29 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self._reply(200, "saved " + LAYOUT_NAME)
 
 
+def lan_ip():
+    """The address other devices on the Wi-Fi reach this Mac at (no packets are sent)."""
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        try:
+            s.connect(("192.168.0.1", 9))
+            return s.getsockname()[0]
+        except OSError:
+            return None
+
+
 def main():
-    port = int(sys.argv[1]) if len(sys.argv) > 1 else 8000
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    args = sys.argv[1:]
+    lan = "--lan" in args
+    args = [a for a in args if a != "--lan"]
+    port = int(args[0]) if args else 8000
+    sys.stdout.reconfigure(line_buffering=True)   # show the address even when output goes to a log
+    server = http.server.ThreadingHTTPServer(("0.0.0.0" if lan else "127.0.0.1", port), Handler)
     print(f"Serving {ROOT} at http://localhost:{port}/  (PUT /{LAYOUT_NAME} saves the layout)")
+    if lan:
+        ip = lan_ip()
+        where = f"http://{ip}:{port}/editable_copy.html" if ip else f"http://<this Mac's IP>:{port}/editable_copy.html"
+        print(f"iPhone on the same Wi-Fi: open {where} in Safari")
+        print("Warning: anyone on this network can open the pages and overwrite " + LAYOUT_NAME)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

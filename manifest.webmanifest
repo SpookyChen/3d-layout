@@ -1,0 +1,16 @@
+{
+  "name": "GP8 櫃體 3D 配置",
+  "short_name": "櫃體配置",
+  "description": "GP8 咖啡機器人工作站的櫃體與設備 3D 配置編輯器",
+  "lang": "zh-Hant",
+  "start_url": "editable_copy.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f6f8",
+  "theme_color": "#f4f6f8",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

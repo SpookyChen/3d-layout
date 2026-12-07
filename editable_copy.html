@@ -2,12 +2,21 @@
 <html lang="zh-Hant">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>櫃體 3D 配置瀏覽</title>
+  <!-- iPhone / PWA: add to home screen opens it full screen; sw.js caches it for offline use. -->
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="櫃體配置" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f4f6f8" />
   <style>
     :root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "PingFang TC", sans-serif; }
     * { box-sizing: border-box; }
-    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f6f8; color: #18202a; }
+    html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #f4f6f8; color: #18202a; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; }
+    button, input { touch-action: manipulation; }
     #scene { position: fixed; inset: 0; }
     canvas { display: block; }
     .panel { position: fixed; z-index: 2; top: 18px; left: 18px; width: min(330px, calc(100vw - 36px)); padding: 17px 18px 15px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
@@ -23,7 +32,7 @@
     .items span:nth-child(2n) { color: #596575; font-variant-numeric: tabular-nums; }
     .actions { display: flex; gap: 8px; margin-top: 14px; }
     button { border: 1px solid #d6dce3; border-radius: 8px; background: #fff; color: #202a35; padding: 8px 11px; font: inherit; font-size: 12px; cursor: pointer; }
-    button:hover { background: #f0f3f6; }
+    @media (hover: hover) { button:hover { background: #f0f3f6; } }
     .note { position: fixed; right: 18px; bottom: 14px; z-index: 2; padding: 7px 10px; border-radius: 8px; color: #536172; background: #ffffffd9; font-size: 11px; }
     .joint-panel { position: fixed; z-index: 2; top: 18px; right: 18px; width: min(300px, calc(100vw - 36px)); padding: 14px 16px; border: 1px solid #dce1e7; border-radius: 14px; background: rgba(255,255,255,.94); box-shadow: 0 8px 28px #18202a18; backdrop-filter: blur(8px); }
     .joint-panel h2 { margin: 0; font-size: 14px; }
@@ -41,18 +50,47 @@
     .edit-sel { margin: 8px 0 0; color: #3b4654; line-height: 1.5; font-variant-numeric: tabular-nums; }
     .edit-sel.warn { color: #b42318; }
     .edit-panel .actions { flex-wrap: wrap; margin-top: 10px; }
-    .edit-panel button[aria-pressed="true"] { background: #1d6fd6; border-color: #1d6fd6; color: #fff; }
+    .edit-panel button[aria-pressed="true"], .edit-panel button[aria-pressed="true"]:hover { background: #1d6fd6; border-color: #1d6fd6; color: #fff; }
     .edit-panel button:disabled { opacity: .45; cursor: default; background: #fff; }
     .edit-panel.collapsed .edit-body { display: none; }
     .edit-status { margin: 8px 0 0; color: #647181; font-size: 11px; line-height: 1.5; }
     .edit-hint { margin: 10px 0 0; color: #647181; font-size: 11px; line-height: 1.6; }
-    @media (max-width: 600px) { .panel { top: 10px; left: 10px; padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; bottom: calc(var(--edit-h, 140px) + 18px); right: 10px; padding: 10px 12px; } .edit-panel { left: 10px; right: 10px; bottom: 10px; width: auto; padding: 10px 12px; } .note { display: none; } .joint-head { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
+    .panel { top: calc(18px + env(safe-area-inset-top)); left: calc(18px + env(safe-area-inset-left)); }
+    .joint-panel { top: calc(18px + env(safe-area-inset-top)); right: calc(18px + env(safe-area-inset-right)); }
+    .edit-panel { left: calc(18px + env(safe-area-inset-left)); bottom: calc(14px + env(safe-area-inset-bottom)); }
+    .touch-only { display: none; }
+    /* Touch screens (iPhone / iPad): bigger tap targets, buttons for what the keyboard does on a Mac. */
+    @media (pointer: coarse) {
+      .touch-only { display: revert; }
+      .mouse-only { display: none; }
+      button { min-height: 38px; padding: 8px 12px; font-size: 13px; }
+      .panel-toggle { width: 38px; height: 38px; min-height: 38px; font-size: 18px; }
+      .edit-panel .actions, .panel .actions { gap: 6px; }
+      .joint input[type=number] { font-size: 16px; }   /* 16px stops iOS zooming into the field */
+    }
+    @media (max-width: 600px) {
+      .panel { top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); width: auto; }
+      .panel-body { max-height: 38vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+      .edit-panel { left: calc(10px + env(safe-area-inset-left)); right: calc(10px + env(safe-area-inset-right)); bottom: calc(10px + env(safe-area-inset-bottom)); }
+      .edit-body { max-height: 30vh; overflow-y: auto; }
+      .joint-panel { right: calc(10px + env(safe-area-inset-right)); bottom: calc(var(--edit-h, 140px) + 18px + env(safe-area-inset-bottom)); }
+      .joint-body { max-height: 32vh; overflow-y: auto; }
+    }
+    @media (max-width: 600px) { .panel { padding: 13px; } .items { gap: 5px 10px; } .note { right: 10px; bottom: 10px; } .joint-panel { top: auto; padding: 10px 12px; } .edit-panel { width: auto; padding: 10px 12px; } .note { display: none; } .joint-head { margin-bottom: 6px; } .joint { margin-bottom: 2px; } .joint .range { display: none; } }
   </style>
   <!-- GP8 meshes as a classic script so the arm also loads when opened via file:// -->
   <script src="meshes/gp8_meshes.js"></script>
   <script src="meshes/gp8_reach.js"></script>
-  <script type="importmap">
-    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js", "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+  <!-- Three.js 0.170: the bundled copy in vendor/three when served over http(s) (works offline,
+       e.g. as an iPhone home-screen app); the CDN under file://, where browsers refuse local modules. -->
+  <script>
+    (() => {
+      const base = location.protocol === 'file:' ? 'https://cdn.jsdelivr.net/npm/three@0.170.0/' : new URL('vendor/three/', location.href).href;
+      const map = document.createElement('script');
+      map.type = 'importmap';
+      map.textContent = JSON.stringify({ imports: { three: base + 'build/three.module.js', 'three/addons/': base + 'examples/jsm/' } });
+      document.currentScript.after(map);
+    })();
   </script>
 </head>
 <body>
@@ -110,6 +148,7 @@
       <button id="rot-ccw" disabled title="逆時針轉 90°（Shift+R）">↺ 逆時針 90°</button>
       <button id="undo" disabled title="回到上一步（⌘Z／Ctrl+Z）">↶ 上一步</button>
       <button id="measure" aria-pressed="false" title="量測兩點距離（M）">📏 量測</button>
+      <button id="snap" class="touch-only" aria-pressed="true" title="移動與量測時吸附格點、邊緣與角點">🧲 吸附</button>
     </div>
     <div class="edit-body" id="edit-body">
       <div class="actions">
@@ -118,7 +157,8 @@
         <button id="layout-reset">還原預設</button>
         <input type="file" id="layout-file" accept=".json,application/json" hidden>
       </div>
-      <p class="edit-hint">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。按「上一步」或 ⌘Z／Ctrl+Z 可回到前一個步驟。按「📏 量測」或 M 鍵後，點兩個點可量出實際距離。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
+      <p class="edit-hint mouse-only">拖曳櫃體或設備移動，以 2.5 cm 為單位並吸附邊緣；按住 Shift 拖曳可微調不吸附。移動櫃體時，櫃上的設備與手臂會一起移動；設備放開後會歸到中心底下的櫃體。按「上一步」或 ⌘Z／Ctrl+Z 可回到前一個步驟。按「📏 量測」或 M 鍵後，點兩個點可量出實際距離。每次變更都會自動存在這個瀏覽器，下次開啟自動載入；要換電腦或瀏覽器時用「匯出／載入配置檔」。</p>
+      <p class="edit-hint touch-only">單指拖曳旋轉視角、雙指縮放平移。先點一下選取櫃體或設備，再拖曳它才會移動（以 2.5 cm 為單位並吸附邊緣；關閉「🧲 吸附」可微調）；點空白處取消選取。移動櫃體時，櫃上的設備與手臂會一起移動。按「📏 量測」後點兩個點可量出實際距離。每次變更都會自動存在這支手機的瀏覽器；「匯出配置檔」會開啟分享選單，可存到「檔案」或 AirDrop 到電腦。</p>
     </div>
     <p class="edit-status" id="edit-status"></p>
   </aside>
@@ -133,7 +173,11 @@
     scene.background = new THREE.Color(0xf4f6f8);
     const camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 100);
     const initialCamera = new THREE.Vector3(8.0, 7.4, 9.3);
-    camera.position.copy(initialCamera);
+    // Portrait phones see much less sideways, so the default views back off to keep the room in frame.
+    const viewScale = () => Math.min(1.4, Math.max(1, .62 / camera.aspect));
+    const initialTarget = new THREE.Vector3(.6, .35, .5);
+    const homePosition = () => initialCamera.clone().sub(initialTarget).multiplyScalar(viewScale()).add(initialTarget);
+    camera.position.copy(homePosition());
 
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -1183,12 +1227,33 @@
       }
       return null;
     }
+    // Snapping: Shift (keyboard) or the 🧲 toggle (touch screens) turns it off.
+    let snapOn = true;
+    const snapBtn = document.querySelector('#snap');
+    snapBtn.addEventListener('click', () => { snapOn = !snapOn; snapBtn.setAttribute('aria-pressed', String(snapOn)); });
+    const noSnap = e => !!e.shiftKey || !snapOn;
+    // Touch: one finger on an item that is not selected orbits the view (a tap selects it); only the
+    // selected item can be dragged. A second finger cancels an item drag so pinch-zoom still works.
+    const touches = new Set();
+    function cancelItemDrag(e) {
+      if (!drag || !drag.item) return;
+      if (drag.moved && drag.before) { applyLayout(drag.before); }
+      controls.enabled = true;
+      if (renderer.domElement.hasPointerCapture(drag.pointerId)) renderer.domElement.releasePointerCapture(drag.pointerId);
+      drag = null;
+      refresh();
+    }
     renderer.domElement.addEventListener('pointerdown', e => {
+      if (e.pointerType === 'touch') {
+        touches.add(e.pointerId);
+        if (touches.size > 1) { if (drag && drag.item) cancelItemDrag(e); else drag = null; return; }
+      }
       if (e.button !== 0) return;
       if (measure.on) { drag = { start: [e.clientX, e.clientY], item: null, moved: false, measure: true }; return; }
       setPointer(e);
-      const item = pickItem();
-      drag = { start: [e.clientX, e.clientY], item, moved: false };
+      let item = pickItem(), tapItem = null;
+      if (e.pointerType === 'touch' && item && item !== selected) { tapItem = item; item = null; }
+      drag = { start: [e.clientX, e.clientY], item, tapItem, moved: false, pointerId: e.pointerId };
       if (!item) return;
       drag.before = layoutData();   // undo snapshot, kept only if the item actually moves
       controls.enabled = false;
@@ -1207,12 +1272,13 @@
       setPointer(e);
       if (!raycaster.ray.intersectPlane(dragPlane, hitPoint)) return;
       const item = drag.item;
-      const [x, z] = snapPosition(item, hitPoint.x + drag.offset[0], hitPoint.z + drag.offset[1], drag.turns, e.shiftKey);
+      const [x, z] = snapPosition(item, hitPoint.x + drag.offset[0], hitPoint.z + drag.offset[1], drag.turns, noSnap(e));
       setItem(item, x, z, drag.turns);
       refresh();
     });
     function endDrag(e) {
-      if (!drag) return;
+      touches.delete(e.pointerId);
+      if (!drag || (drag.pointerId !== undefined && drag.pointerId !== e.pointerId)) return;
       if (drag.measure) {   // a click (not an orbit drag) in measure mode places a point
         if (!drag.moved) measureClick(e);
         drag = null;
@@ -1223,7 +1289,7 @@
         if (renderer.domElement.hasPointerCapture(e.pointerId)) renderer.domElement.releasePointerCapture(e.pointerId);
         if (drag.moved) { pushUndo(drag.before); save(); }
       } else if (!drag.moved) {
-        selected = null;   // plain click on empty space clears the selection
+        selected = drag.tapItem || null;   // tap on an item selects it; on empty space clears the selection
         refresh();
       }
       drag = null;
@@ -1275,7 +1341,7 @@
         if (m.transparent && m.opacity < .6) continue;                                   // walkway, door swing, shells
         if (type === 'ShapeGeometry' || (type === 'PlaneGeometry' && m.map && o.parent !== scene)) continue;   // arrows, labels
         const p = h.point.clone();
-        if (!e.shiftKey && type === 'BoxGeometry') {
+        if (!noSnap(e) && type === 'BoxGeometry') {
           if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
           const b = o.geometry.boundingBox;
           let best = MEASURE_SNAP, snap = null;
@@ -1371,8 +1437,15 @@
       if (e.key === 'Escape') { if (measure.on) setMeasure(false); selected = null; refresh(); }
     });
 
-    document.querySelector('#layout-export').addEventListener('click', () => {
+    document.querySelector('#layout-export').addEventListener('click', async () => {
       const blob = new Blob([JSON.stringify(layoutData(), null, 2)], { type: 'application/json' });
+      // iPhone / iPad: the share sheet ("儲存到檔案", AirDrop, mail…) instead of a download.
+      const file = new File([blob], 'cabinet_layout.json', { type: 'application/json' });
+      if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file] }); editStatus.textContent = '已分享 cabinet_layout.json'; }
+        catch (err) { if (err.name !== 'AbortError') editStatus.textContent = `分享失敗：${err.message}`; }
+        return;
+      }
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = 'cabinet_layout.json';
@@ -1412,6 +1485,9 @@
     const editPanel = document.querySelector('.edit-panel');
     new ResizeObserver(() => document.documentElement.style.setProperty('--edit-h', editPanel.offsetHeight + 'px')).observe(editPanel);
 
+    // Offline cache for the home-screen app (service workers need https or localhost).
+    if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.register('sw.js').catch(() => {});
+
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
@@ -1428,6 +1504,11 @@
     function bindCollapse(buttonSel, panelSel, what) {
       document.querySelector(buttonSel).addEventListener('click', e => {
         const collapsed = document.querySelector(panelSel).classList.toggle('collapsed');
+        // Phones: the two bottom panels share the space, so opening one closes the other.
+        if (!collapsed && innerWidth <= 600) {
+          const other = { '.edit-panel': '#joint-toggle', '.joint-panel': '#edit-toggle' }[panelSel];
+          if (other && !document.querySelector(other === '#joint-toggle' ? '.joint-panel' : '.edit-panel').classList.contains('collapsed')) document.querySelector(other).click();
+        }
         e.currentTarget.textContent = collapsed ? '+' : '−';
         e.currentTarget.title = (collapsed ? '展開' : '收合') + what;
         e.currentTarget.setAttribute('aria-expanded', String(!collapsed));
@@ -1438,14 +1519,26 @@
     bindCollapse('#edit-toggle', '.edit-panel', '編輯面板');
     document.querySelector('#reset').addEventListener('click', () => {
       camera.up.set(0, 1, 0);
-      camera.position.copy(initialCamera);
-      controls.target.set(.6, .35, .5);
+      camera.position.copy(homePosition());
+      controls.target.copy(initialTarget);
       controls.update();
     });
     document.querySelector('#top').addEventListener('click', () => {
       camera.up.set(0, 0, -1);
-      camera.position.set(.6, 10, .51);
-      controls.target.set(.6, 0, .5);
+      // high enough that the 4.6 m wide room (walls + labels) also fits a portrait screen
+      const halfV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+      const h = Math.min(19, Math.max(10, 2.6 / (halfV * camera.aspect)));
+      // Phones: centre the room in the gap between the top panel and the bottom panels.
+      let z = .5;
+      if (innerWidth <= 600) {
+        const top = document.querySelector('.panel').getBoundingClientRect().bottom;
+        const joint = document.querySelector('.joint-panel'), edit = document.querySelector('.edit-panel');
+        const bottom = Math.min(edit.getBoundingClientRect().top, getComputedStyle(joint).display === 'none' ? innerHeight : joint.getBoundingClientRect().top);
+        const metersPerPx = 2 * h * halfV / innerHeight;
+        z = .5 - ((top + bottom) / 2 - innerHeight / 2) * metersPerPx;
+      }
+      camera.position.set(.6, h, z + .01);
+      controls.target.set(.6, 0, z);
       controls.update();
     });
   </script>
